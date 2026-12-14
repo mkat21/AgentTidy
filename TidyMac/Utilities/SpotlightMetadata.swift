@@ -8,7 +8,8 @@ enum SpotlightMetadata {
         guard let item = MDItemCreateWithURL(kCFAllocatorDefault, url as CFURL) else {
             return false
         }
-        guard let rawValue = MDItemCopyAttribute(item, kMDItemIsScreenCapture) else {
+        let screenCaptureKey = "kMDItemIsScreenCapture" as CFString
+        guard let rawValue = MDItemCopyAttribute(item, screenCaptureKey) else {
             return false
         }
         if let number = rawValue as? NSNumber {
