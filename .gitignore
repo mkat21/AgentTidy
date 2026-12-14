@@ -1,0 +1,12 @@
+# Build artifacts
+build/
+build-test/
+DerivedData/
+.swiftpm/
+*.xcuserdata/
+xcuserdata/
+*.xcscmblueprint
+
+# macOS metadata
+.DS_Store
+._*

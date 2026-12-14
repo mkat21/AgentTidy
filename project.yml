@@ -1,0 +1,95 @@
+name: TidyMac
+options:
+  bundleIdPrefix: com.agenttidy
+  deploymentTarget:
+    macOS: "14.0"
+  xcodeVersion: "15.4"
+  minimumXcodeGenVersion: "2.38.0"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: NO
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    PRODUCT_NAME: TidyMac
+    GENERATE_INFOPLIST_FILE: NO
+
+targets:
+  TidyMac:
+    type: application
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: TidyMac
+        excludes:
+          - "**/*.md"
+    info:
+      path: TidyMac/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: AgentTidy
+        CFBundleName: TidyMac
+        CFBundleIdentifier: com.agenttidy.TidyMac
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1"
+        CFBundlePackageType: APPL
+        CFBundleExecutable: "$(EXECUTABLE_NAME)"
+        CFBundleIconFile: AppIcon
+        CFBundleIconName: AppIcon
+        LSMinimumSystemVersion: "14.0"
+        LSUIElement: true
+        NSHighResolutionCapable: true
+        NSHumanReadableCopyright: "Copyright © 2026 AgentTidy. All rights reserved."
+        NSDesktopFolderUsageDescription: "AgentTidy needs access to your Desktop folder to organize stray files and archive screenshots."
+        NSDownloadsFolderUsageDescription: "AgentTidy needs access to your Downloads folder to sort incoming files and detect completed app installers."
+        NSDocumentsFolderUsageDescription: "AgentTidy needs access to your Documents folder to route project files into project folders."
+        NSAppleEventsUsageDescription: "AgentTidy uses macOS system events to eject mounted disk images and notify you about installer cleanups."
+    entitlements:
+      path: TidyMac/Resources/TidyMac.entitlements
+      properties:
+        com.apple.security.app-sandbox: false
+    settings:
+      base:
+        INFOPLIST_FILE: TidyMac/Resources/Info.plist
+        CODE_SIGN_ENTITLEMENTS: TidyMac/Resources/TidyMac.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+        SWIFT_STRICT_CONCURRENCY: minimal
+      configs:
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
+          SWIFT_COMPILATION_MODE: wholemodule
+
+  TidyMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: TidyMacTests
+    dependencies:
+      - target: TidyMac
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/TidyMac.app/Contents/MacOS/TidyMac"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+schemes:
+  TidyMac:
+    build:
+      targets:
+        TidyMac: all
+        TidyMacTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - TidyMacTests
+    archive:
+      config: Release
