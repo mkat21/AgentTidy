@@ -230,21 +230,21 @@ final class AppState: ObservableObject {
             let skipScreenshots = screenshotArchivingEnabled
             let engine = sorterEngine
 
-            Task.detached(priority: .utility) { [weak self] in
-                let entries = engine.processFolder(
-                    kind: kind,
-                    folderURL: folderURL,
-                    rules: rulesSnapshot,
-                    skipScreenshots: skipScreenshots
-                )
-                guard !entries.isEmpty else { return }
-                await MainActor.run {
-                    for entry in entries {
-                        self?.undoStore.record(entry)
-                    }
-                    self?.lastStatusBanner = "Sorted \(entries.count) file\(entries.count == 1 ? "" : "s") from \(kind.displayName)."
-                    self?.lastErrorBanner = nil
+            Task { [weak self] in
+                let entries = await Task.detached(priority: .utility) {
+                    engine.processFolder(
+                        kind: kind,
+                        folderURL: folderURL,
+                        rules: rulesSnapshot,
+                        skipScreenshots: skipScreenshots
+                    )
+                }.value
+                guard !entries.isEmpty, let self else { return }
+                for entry in entries {
+                    self.undoStore.record(entry)
                 }
+                self.lastStatusBanner = "Sorted \(entries.count) file\(entries.count == 1 ? "" : "s") from \(kind.displayName)."
+                self.lastErrorBanner = nil
             }
 
         case .applications:
@@ -255,17 +255,17 @@ final class AppState: ObservableObject {
             let existingPaths = Set(pendingDMGCleanups.map(\.installerPath))
             let monitor = dmgMonitor
 
-            Task.detached(priority: .utility) { [weak self] in
-                let matches = monitor.detectNewInstallerMatches(
-                    applicationsURL: appsURL,
-                    downloadsURL: downloadsURL,
-                    minimumFileSizeMB: minSizeMB,
-                    existingPendingPaths: existingPaths
-                )
-                guard !matches.isEmpty else { return }
-                await MainActor.run {
-                    self?.enqueueDMGCleanups(matches)
-                }
+            Task { [weak self] in
+                let matches = await Task.detached(priority: .utility) {
+                    monitor.detectNewInstallerMatches(
+                        applicationsURL: appsURL,
+                        downloadsURL: downloadsURL,
+                        minimumFileSizeMB: minSizeMB,
+                        existingPendingPaths: existingPaths
+                    )
+                }.value
+                guard !matches.isEmpty, let self else { return }
+                self.enqueueDMGCleanups(matches)
             }
         }
     }
@@ -439,30 +439,29 @@ final class AppState: ObservableObject {
 
         notificationManager.removeNotification(for: id)
 
-        Task.detached(priority: .userInitiated) { [weak self] in
+        Task { [weak self] in
             do {
-                let reclaimed = try monitor.trashInstaller(cleanup, autoEjectMountedImage: autoEject)
-                await MainActor.run {
-                    self?.pendingDMGCleanups.removeAll { $0.id == id }
-                    self?.totalBytesReclaimed += reclaimed
-                    let entry = ActivityEntry(
-                        originalPath: cleanup.installerPath,
-                        newPath: "",
-                        timestamp: Date(),
-                        ruleName: "DMG Cleanup (\(cleanup.appName))",
-                        actionType: .trashedInstaller,
-                        fileSizeBytes: reclaimed,
-                        isUndone: false,
-                        detail: "Moved \(cleanup.installerFileName) (\(PathHelpers.formatBytes(reclaimed))) to Trash"
-                    )
-                    self?.undoStore.record(entry)
-                    self?.lastStatusBanner = "Moved \(cleanup.installerFileName) to Trash (\(PathHelpers.formatBytes(reclaimed)) reclaimed)."
-                    self?.lastErrorBanner = nil
-                }
+                let reclaimed = try await Task.detached(priority: .userInitiated) {
+                    try monitor.trashInstaller(cleanup, autoEjectMountedImage: autoEject)
+                }.value
+                guard let self else { return }
+                self.pendingDMGCleanups.removeAll { $0.id == id }
+                self.totalBytesReclaimed += reclaimed
+                let entry = ActivityEntry(
+                    originalPath: cleanup.installerPath,
+                    newPath: "",
+                    timestamp: Date(),
+                    ruleName: "DMG Cleanup (\(cleanup.appName))",
+                    actionType: .trashedInstaller,
+                    fileSizeBytes: reclaimed,
+                    isUndone: false,
+                    detail: "Moved \(cleanup.installerFileName) (\(PathHelpers.formatBytes(reclaimed))) to Trash"
+                )
+                self.undoStore.record(entry)
+                self.lastStatusBanner = "Moved \(cleanup.installerFileName) to Trash (\(PathHelpers.formatBytes(reclaimed)) reclaimed)."
+                self.lastErrorBanner = nil
             } catch {
-                await MainActor.run {
-                    self?.lastErrorBanner = "Could not trash \(cleanup.installerFileName): \(error.localizedDescription)"
-                }
+                self?.lastErrorBanner = "Could not trash \(cleanup.installerFileName): \(error.localizedDescription)"
             }
         }
     }
