@@ -3,80 +3,257 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AgentTidy — Interactive macOS Menu Bar Preview</title>
+  <title>AgentTidy — Apple Liquid Glass &amp; Multi-Theme Interactive Preview</title>
   <style>
-    *, *::before, *::after {
-      box-sizing: border-box;
-    }
+    *, *::before, *::after { box-sizing: border-box; }
 
     :root {
-      --bg-wallpaper:
-        radial-gradient(circle at 18% 22%, rgba(92, 168, 255, 0.55) 0%, transparent 45%),
-        radial-gradient(circle at 82% 28%, rgba(164, 118, 255, 0.45) 0%, transparent 46%),
-        radial-gradient(circle at 52% 85%, rgba(255, 168, 122, 0.42) 0%, transparent 50%),
-        linear-gradient(145deg, #dce9fb 0%, #c8d8f5 38%, #d7d0f2 72%, #e8d9ee 100%);
-      --menubar-bg: rgba(248, 250, 255, 0.72);
+      --accent: #007aff;
+      --accent-rgb: 0, 122, 255;
+      --accent-soft: rgba(var(--accent-rgb), 0.14);
+      --accent-border: rgba(var(--accent-rgb), 0.38);
+      --glass-intensity: 0.88;
+
+      --danger: #ff3b30;
+      --danger-soft: rgba(255, 59, 48, 0.15);
+      --success: #22b561;
+      --success-soft: rgba(34, 181, 97, 0.16);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.16);
+
+      /* Default Wallpaper: Sequoia Aurora (rich colors for Liquid Glass refraction) */
+      --wallpaper:
+        radial-gradient(ellipse 68% 58% at 18% 20%, rgba(56, 189, 248, 0.85) 0%, transparent 62%),
+        radial-gradient(ellipse 60% 54% at 84% 24%, rgba(168, 85, 247, 0.78) 0%, transparent 60%),
+        radial-gradient(ellipse 66% 52% at 62% 84%, rgba(251, 146, 60, 0.65) 0%, transparent 62%),
+        radial-gradient(ellipse 52% 48% at 22% 82%, rgba(45, 212, 191, 0.68) 0%, transparent 58%),
+        linear-gradient(135deg, #1d3557 0%, #312e81 45%, #4c1d95 78%, #1e293b 100%);
+    }
+
+    /* Wallpaper Presets */
+    body[data-wallpaper="horizon"] {
+      --wallpaper:
+        radial-gradient(ellipse 75% 58% at 20% 22%, rgba(96, 165, 250, 0.65) 0%, transparent 56%),
+        radial-gradient(ellipse 68% 55% at 82% 26%, rgba(192, 132, 252, 0.56) 0%, transparent 56%),
+        radial-gradient(ellipse 72% 52% at 54% 88%, rgba(253, 186, 116, 0.58) 0%, transparent 60%),
+        linear-gradient(148deg, #dbeafe 0%, #c7d2fe 40%, #e9d5ff 74%, #fde68a 100%);
+    }
+    body[data-wallpaper="ocean"] {
+      --wallpaper:
+        radial-gradient(ellipse 68% 56% at 15% 18%, rgba(14, 165, 233, 0.86) 0%, transparent 58%),
+        radial-gradient(ellipse 64% 58% at 85% 32%, rgba(20, 184, 166, 0.78) 0%, transparent 58%),
+        radial-gradient(ellipse 62% 50% at 50% 90%, rgba(59, 130, 246, 0.72) 0%, transparent 60%),
+        linear-gradient(155deg, #082f49 0%, #0f172a 48%, #134e4a 100%);
+    }
+    body[data-wallpaper="eclipse"] {
+      --wallpaper:
+        radial-gradient(ellipse 58% 48% at 24% 24%, rgba(59, 130, 246, 0.34) 0%, transparent 55%),
+        radial-gradient(ellipse 54% 46% at 78% 72%, rgba(139, 92, 246, 0.30) 0%, transparent 55%),
+        linear-gradient(155deg, #05070d 0%, #0b1020 50%, #070a14 100%);
+    }
+
+    /* ============================================================
+       THEME 1: APPLE LIQUID GLASS (Light & Dark Refractive Glass)
+       ============================================================ */
+    body[data-style="liquidGlass"] {
+      --menubar-bg: rgba(255, 255, 255, 0.24);
+      --menubar-text: #ffffff;
+      --menubar-border: rgba(255, 255, 255, 0.28);
+
+      --surface-bg: linear-gradient(
+        142deg,
+        rgba(255, 255, 255, calc(0.42 * var(--glass-intensity) + 0.14)) 0%,
+        rgba(246, 250, 255, calc(0.28 * var(--glass-intensity) + 0.12)) 52%,
+        rgba(255, 255, 255, calc(0.36 * var(--glass-intensity) + 0.10)) 100%
+      );
+      --surface-blur: blur(40px) saturate(215%) brightness(1.07);
+      --surface-border: rgba(255, 255, 255, 0.62);
+      --surface-shadow:
+        0 28px 70px rgba(10, 15, 35, 0.34),
+        0 4px 18px rgba(10, 15, 35, 0.16),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+        inset 1px 0 0 rgba(255, 255, 255, 0.45),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.22);
+
+      --card-bg: rgba(255, 255, 255, 0.46);
+      --card-hover: rgba(255, 255, 255, 0.62);
+      --card-border: rgba(255, 255, 255, 0.65);
+      --card-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.82);
+      --card-subtle: rgba(255, 255, 255, 0.34);
+      --divider: rgba(255, 255, 255, 0.34);
+
+      --text-primary: #0d1321;
+      --text-secondary: #2c374c;
+      --text-tertiary: #475569;
+      --input-bg: rgba(255, 255, 255, 0.78);
+      --btn-bg: rgba(255, 255, 255, 0.54);
+      --btn-hover: rgba(255, 255, 255, 0.78);
+      --dock-bg: rgba(255, 255, 255, 0.30);
+      --titlebar-tint: rgba(255, 255, 255, 0.18);
+      --modal-bg: rgba(246, 249, 255, 0.92);
+    }
+
+    body[data-style="liquidGlass"][data-mode="dark"] {
+      --menubar-bg: rgba(15, 20, 34, 0.34);
+      --menubar-text: #f8fafc;
+      --menubar-border: rgba(255, 255, 255, 0.16);
+
+      --surface-bg: linear-gradient(
+        142deg,
+        rgba(38, 46, 68, calc(0.46 * var(--glass-intensity) + 0.18)) 0%,
+        rgba(20, 25, 40, calc(0.50 * var(--glass-intensity) + 0.22)) 55%,
+        rgba(34, 42, 64, calc(0.44 * var(--glass-intensity) + 0.16)) 100%
+      );
+      --surface-blur: blur(42px) saturate(210%) brightness(1.04);
+      --surface-border: rgba(255, 255, 255, 0.26);
+      --surface-shadow:
+        0 30px 78px rgba(0, 0, 0, 0.58),
+        0 4px 18px rgba(0, 0, 0, 0.34),
+        inset 0 1.5px 0 rgba(255, 255, 255, 0.36),
+        inset 1px 0 0 rgba(255, 255, 255, 0.16),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+
+      --card-bg: rgba(255, 255, 255, 0.10);
+      --card-hover: rgba(255, 255, 255, 0.16);
+      --card-border: rgba(255, 255, 255, 0.22);
+      --card-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.26);
+      --card-subtle: rgba(255, 255, 255, 0.08);
+      --divider: rgba(255, 255, 255, 0.14);
+
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-tertiary: #94a3b8;
+      --input-bg: rgba(15, 20, 32, 0.72);
+      --btn-bg: rgba(255, 255, 255, 0.14);
+      --btn-hover: rgba(255, 255, 255, 0.22);
+      --dock-bg: rgba(18, 24, 38, 0.44);
+      --titlebar-tint: rgba(255, 255, 255, 0.05);
+      --modal-bg: rgba(24, 29, 44, 0.94);
+    }
+
+    /* ============================================================
+       THEME 2: FROSTED SONOMA (Classic Native macOS Vibrancy)
+       ============================================================ */
+    body[data-style="frostedSonoma"] {
+      --menubar-bg: rgba(248, 250, 255, 0.76);
       --menubar-text: #14171f;
       --menubar-border: rgba(0, 0, 0, 0.08);
-      --glass-bg: rgba(249, 250, 253, 0.88);
-      --glass-solid: #f6f7fb;
-      --card-bg: rgba(255, 255, 255, 0.78);
-      --card-subtle: rgba(15, 23, 42, 0.045);
+
+      --surface-bg: rgba(248, 249, 252, 0.90);
+      --surface-blur: blur(26px) saturate(175%);
+      --surface-border: rgba(15, 23, 42, 0.12);
+      --surface-shadow:
+        0 24px 60px rgba(15, 23, 42, 0.24),
+        0 2px 10px rgba(15, 23, 42, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.78);
+
+      --card-bg: rgba(255, 255, 255, 0.82);
+      --card-hover: #ffffff;
       --card-border: rgba(15, 23, 42, 0.10);
+      --card-inner-glow: none;
+      --card-subtle: rgba(15, 23, 42, 0.045);
       --divider: rgba(15, 23, 42, 0.10);
+
       --text-primary: #111827;
       --text-secondary: #525d72;
       --text-tertiary: #7b859a;
-      --accent: #007aff;
-      --accent-soft: rgba(0, 122, 255, 0.11);
-      --accent-border: rgba(0, 122, 255, 0.30);
-      --danger: #e53935;
-      --danger-soft: rgba(229, 57, 53, 0.12);
-      --success: #22a055;
-      --success-soft: rgba(34, 160, 85, 0.14);
-      --warning: #d97706;
-      --warning-soft: rgba(217, 119, 6, 0.14);
-      --shadow-window: 0 24px 64px rgba(15, 23, 42, 0.24), 0 2px 10px rgba(15, 23, 42, 0.10), inset 0 0 0 1px rgba(255, 255, 255, 0.65);
-      --shadow-popover: 0 22px 54px rgba(15, 23, 42, 0.26), 0 2px 8px rgba(15, 23, 42, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.72);
       --input-bg: #ffffff;
-      --btn-bg: rgba(255, 255, 255, 0.92);
+      --btn-bg: rgba(255, 255, 255, 0.94);
       --btn-hover: #ffffff;
-      --dock-bg: rgba(248, 250, 255, 0.56);
+      --dock-bg: rgba(248, 250, 255, 0.62);
+      --titlebar-tint: rgba(15, 23, 42, 0.03);
+      --modal-bg: #f6f7fb;
     }
 
-    body.dark {
-      --bg-wallpaper:
-        radial-gradient(circle at 20% 20%, rgba(36, 108, 235, 0.45) 0%, transparent 45%),
-        radial-gradient(circle at 80% 30%, rgba(124, 68, 218, 0.40) 0%, transparent 46%),
-        radial-gradient(circle at 50% 88%, rgba(28, 154, 184, 0.32) 0%, transparent 48%),
-        linear-gradient(155deg, #0b1120 0%, #11192f 42%, #171530 76%, #0f172a 100%);
-      --menubar-bg: rgba(24, 27, 36, 0.72);
+    body[data-style="frostedSonoma"][data-mode="dark"] {
+      --menubar-bg: rgba(26, 29, 38, 0.78);
       --menubar-text: #f3f5f9;
       --menubar-border: rgba(255, 255, 255, 0.10);
-      --glass-bg: rgba(32, 35, 44, 0.88);
-      --glass-solid: #232630;
-      --card-bg: rgba(46, 50, 62, 0.76);
-      --card-subtle: rgba(255, 255, 255, 0.06);
+      --surface-bg: rgba(34, 37, 46, 0.90);
+      --surface-border: rgba(255, 255, 255, 0.12);
+      --surface-shadow: 0 26px 68px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      --card-bg: rgba(48, 52, 64, 0.80);
+      --card-hover: rgba(58, 63, 78, 0.88);
       --card-border: rgba(255, 255, 255, 0.11);
-      --divider: rgba(255, 255, 255, 0.11);
+      --card-subtle: rgba(255, 255, 255, 0.06);
+      --divider: rgba(255, 255, 255, 0.10);
       --text-primary: #f3f5fa;
       --text-secondary: #a8b1c4;
       --text-tertiary: #7d879b;
-      --accent: #0a84ff;
-      --accent-soft: rgba(10, 132, 255, 0.17);
-      --accent-border: rgba(10, 132, 255, 0.40);
-      --danger: #ff453a;
-      --danger-soft: rgba(255, 69, 58, 0.16);
-      --success: #30d158;
-      --success-soft: rgba(48, 209, 88, 0.16);
-      --warning: #ff9f0a;
-      --warning-soft: rgba(255, 159, 10, 0.16);
-      --shadow-window: 0 28px 72px rgba(0, 0, 0, 0.58), 0 4px 14px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-      --shadow-popover: 0 24px 60px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
-      --input-bg: rgba(20, 22, 29, 0.85);
+      --input-bg: #181b23;
       --btn-bg: rgba(255, 255, 255, 0.10);
       --btn-hover: rgba(255, 255, 255, 0.16);
-      --dock-bg: rgba(30, 34, 46, 0.56);
+      --dock-bg: rgba(30, 34, 46, 0.62);
+      --titlebar-tint: rgba(255, 255, 255, 0.03);
+      --modal-bg: #232630;
+    }
+
+    /* ============================================================
+       THEME 3: MIDNIGHT OBSIDIAN (Ultra-Dark Pro OLED)
+       ============================================================ */
+    body[data-style="midnightObsidian"] {
+      --menubar-bg: rgba(8, 10, 16, 0.84);
+      --menubar-text: #f1f5f9;
+      --menubar-border: rgba(255, 255, 255, 0.09);
+
+      --surface-bg: linear-gradient(160deg, rgba(13, 16, 25, 0.96) 0%, rgba(9, 11, 18, 0.98) 100%);
+      --surface-blur: blur(22px) saturate(140%);
+      --surface-border: rgba(148, 163, 184, 0.22);
+      --surface-shadow:
+        0 32px 84px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(var(--accent-rgb), 0.12),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+
+      --card-bg: rgba(22, 27, 40, 0.88);
+      --card-hover: rgba(30, 37, 54, 0.95);
+      --card-border: rgba(148, 163, 184, 0.16);
+      --card-inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      --card-subtle: rgba(255, 255, 255, 0.045);
+      --divider: rgba(148, 163, 184, 0.14);
+
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-tertiary: #64748b;
+      --input-bg: #0b0e17;
+      --btn-bg: rgba(255, 255, 255, 0.07);
+      --btn-hover: rgba(255, 255, 255, 0.14);
+      --dock-bg: rgba(12, 15, 24, 0.74);
+      --titlebar-tint: rgba(255, 255, 255, 0.02);
+      --modal-bg: #0f131f;
+    }
+
+    /* ============================================================
+       THEME 4: SOFT CERAMIC (Warm Porcelain Daylight Minimalism)
+       ============================================================ */
+    body[data-style="softCeramic"] {
+      --menubar-bg: rgba(250, 247, 242, 0.86);
+      --menubar-text: #27231f;
+      --menubar-border: rgba(88, 74, 58, 0.10);
+
+      --surface-bg: linear-gradient(180deg, #fcfaf6 0%, #f5f0e8 100%);
+      --surface-blur: blur(18px);
+      --surface-border: rgba(120, 104, 86, 0.16);
+      --surface-shadow:
+        0 26px 64px rgba(56, 44, 30, 0.18),
+        0 3px 10px rgba(56, 44, 30, 0.08),
+        inset 0 1px 0 #ffffff;
+
+      --card-bg: #ffffff;
+      --card-hover: #fffdf9;
+      --card-border: rgba(120, 104, 86, 0.13);
+      --card-inner-glow: 0 2px 6px rgba(56, 44, 30, 0.04);
+      --card-subtle: rgba(120, 104, 86, 0.06);
+      --divider: rgba(120, 104, 86, 0.12);
+
+      --text-primary: #1f1b17;
+      --text-secondary: #5c544b;
+      --text-tertiary: #877d72;
+      --input-bg: #ffffff;
+      --btn-bg: #ffffff;
+      --btn-hover: #faf6ef;
+      --dock-bg: rgba(252, 249, 244, 0.78);
+      --titlebar-tint: rgba(120, 104, 86, 0.04);
+      --modal-bg: #faf7f2;
     }
 
     html, body {
@@ -86,14 +263,15 @@
       min-height: 100vh;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
       color: var(--text-primary);
-      background: var(--bg-wallpaper);
+      background: var(--wallpaper);
       background-attachment: fixed;
       overflow-x: hidden;
       -webkit-font-smoothing: antialiased;
       user-select: none;
+      transition: background 0.35s ease, color 0.2s ease;
     }
 
-    /* macOS Menu Bar */
+    /* Top macOS Menu Bar */
     .macos-menubar {
       position: fixed;
       top: 0;
@@ -105,33 +283,16 @@
       align-items: center;
       justify-content: space-between;
       background: var(--menubar-bg);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      backdrop-filter: blur(26px) saturate(190%);
+      -webkit-backdrop-filter: blur(26px) saturate(190%);
       border-bottom: 1px solid var(--menubar-border);
       color: var(--menubar-text);
       font-size: 13px;
       z-index: 900;
     }
-
-    .menubar-left, .menubar-right {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-
-    .menubar-item {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 2px 7px;
-      border-radius: 5px;
-      font-weight: 500;
-      white-space: nowrap;
-    }
-
-    .menubar-app-bold {
-      font-weight: 700;
-    }
+    .menubar-left, .menubar-right { display: flex; align-items: center; gap: 13px; }
+    .menubar-item { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px; border-radius: 5px; font-weight: 500; white-space: nowrap; }
+    .menubar-app-bold { font-weight: 700; }
 
     .menubar-status-btn {
       display: inline-flex;
@@ -140,7 +301,7 @@
       height: 22px;
       padding: 0 8px;
       border: none;
-      border-radius: 5px;
+      border-radius: 6px;
       background: transparent;
       color: var(--menubar-text);
       cursor: pointer;
@@ -149,41 +310,21 @@
       font-weight: 600;
       transition: background 0.14s ease;
     }
-
-    .menubar-status-btn:hover,
-    .menubar-status-btn.active {
-      background: rgba(127, 127, 127, 0.22);
-    }
-
-    .menubar-status-btn svg {
-      width: 16px;
-      height: 16px;
-      display: block;
-    }
-
-    .menubar-badge {
-      font-size: 11px;
-      font-variant-numeric: tabular-nums;
-      background: var(--accent);
-      color: #fff;
-      padding: 0 5px;
-      border-radius: 99px;
-      line-height: 15px;
-      min-width: 15px;
-      text-align: center;
-    }
+    .menubar-status-btn:hover, .menubar-status-btn.active { background: rgba(255, 255, 255, 0.22); }
+    .menubar-status-btn svg { width: 16px; height: 16px; display: block; }
+    .menubar-badge { font-size: 11px; font-variant-numeric: tabular-nums; background: var(--accent); color: #fff; padding: 0 5px; border-radius: 99px; line-height: 15px; min-width: 15px; text-align: center; }
 
     /* Desktop Stage */
     .desktop-stage {
       position: relative;
       min-height: 100vh;
-      padding: 46px 24px 96px;
+      padding: 44px 24px 142px;
       display: flex;
       flex-direction: column;
       align-items: center;
     }
 
-    /* Decorative Desktop Files (reactive!) */
+    /* Decorative Desktop Files */
     .desktop-files {
       position: fixed;
       top: 46px;
@@ -194,60 +335,37 @@
       z-index: 5;
       pointer-events: none;
     }
-
-    .desktop-file-item {
-      width: 82px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      text-align: center;
-      transition: opacity 0.35s ease, transform 0.35s ease;
-    }
-
-    .desktop-file-item.vanish {
-      opacity: 0;
-      transform: translateX(40px) scale(0.8);
-    }
-
+    .desktop-file-item { width: 82px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
     .desktop-file-glyph {
       width: 44px;
       height: 44px;
-      border-radius: 10px;
+      border-radius: 11px;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 20px;
-      background: rgba(255, 255, 255, 0.72);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.6);
+      background: rgba(255, 255, 255, 0.56);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.45);
     }
-
-    body.dark .desktop-file-glyph {
-      background: rgba(45, 50, 64, 0.76);
-      border-color: rgba(255, 255, 255, 0.14);
-    }
-
     .desktop-file-name {
       font-size: 11px;
       line-height: 1.25;
       font-weight: 500;
-      color: var(--menubar-text);
-      background: rgba(255, 255, 255, 0.5);
-      padding: 1px 5px;
-      border-radius: 4px;
+      color: #ffffff;
+      background: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(8px);
+      padding: 1px 6px;
+      border-radius: 5px;
       max-width: 82px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    body.dark .desktop-file-name {
-      background: rgba(15, 20, 32, 0.55);
-      color: #eef2ff;
-    }
-
-    /* Native macOS Notification Banner */
+    /* Notification Stack */
     .macos-notification-stack {
       position: fixed;
       top: 40px;
@@ -259,945 +377,404 @@
       z-index: 950;
       pointer-events: none;
     }
-
     .macos-notification {
       pointer-events: auto;
-      background: var(--glass-bg);
-      backdrop-filter: blur(28px) saturate(180%);
-      -webkit-backdrop-filter: blur(28px) saturate(180%);
-      border-radius: 14px;
+      background: var(--surface-bg);
+      backdrop-filter: var(--surface-blur);
+      -webkit-backdrop-filter: var(--surface-blur);
+      border-radius: 16px;
       padding: 12px 14px;
-      box-shadow: var(--shadow-popover);
-      border: 1px solid var(--card-border);
+      box-shadow: var(--surface-shadow);
+      border: 1px solid var(--surface-border);
       animation: slideInNotif 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
-
     @keyframes slideInNotif {
       from { opacity: 0; transform: translateX(36px) scale(0.97); }
       to { opacity: 1; transform: translateX(0) scale(1); }
     }
-
-    .notif-top {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-    }
-
+    .notif-top { display: flex; align-items: flex-start; gap: 10px; }
     .notif-app-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 8px;
-      flex-shrink: 0;
-      background: linear-gradient(155deg, #2d7ef7, #1c5ed9);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-      box-shadow: 0 3px 8px rgba(28, 94, 217, 0.35);
+      width: 34px; height: 34px; border-radius: 9px; flex-shrink: 0;
+      background: linear-gradient(155deg, var(--accent), rgba(var(--accent-rgb), 0.72));
+      display: flex; align-items: center; justify-content: center; color: #fff;
+      box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.4);
     }
+    .notif-content { flex: 1; min-width: 0; }
+    .notif-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+    .notif-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+    .notif-time { font-size: 11px; color: var(--text-tertiary); }
+    .notif-body { font-size: 12.5px; line-height: 1.38; color: var(--text-secondary); }
+    .notif-actions { display: flex; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--divider); }
 
-    .notif-content {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .notif-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 2px;
-    }
-
-    .notif-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    .notif-time {
-      font-size: 11px;
-      color: var(--text-tertiary);
-    }
-
-    .notif-body {
-      font-size: 12.5px;
-      line-height: 1.38;
-      color: var(--text-secondary);
-    }
-
-    .notif-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-      padding-top: 8px;
-      border-top: 1px solid var(--divider);
-    }
-
-    /* Main Workspace Layout holding Settings + Popover */
+    /* Workspace Layout */
     .workspace-canvas {
       width: 100%;
-      max-width: 1120px;
+      max-width: 1140px;
       display: flex;
       flex-wrap: wrap;
       align-items: flex-start;
       justify-content: center;
-      gap: 28px;
-      margin-top: 8px;
+      gap: 26px;
+      margin-top: 6px;
       z-index: 20;
     }
 
     /* MenuBarExtra Popover (360 x 480) */
-    .popover-anchor {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-    }
-
+    .popover-anchor { position: relative; display: flex; flex-direction: column; align-items: flex-end; }
+    .popover-anchor.hidden { display: none; }
     .popover-caret {
-      width: 14px;
-      height: 14px;
-      background: var(--glass-bg);
+      width: 14px; height: 14px;
+      background: var(--surface-bg);
+      backdrop-filter: var(--surface-blur);
+      -webkit-backdrop-filter: var(--surface-blur);
       transform: rotate(45deg);
       margin-right: 26px;
       margin-bottom: -7px;
-      border-top: 1px solid var(--card-border);
-      border-left: 1px solid var(--card-border);
+      border-top: 1px solid var(--surface-border);
+      border-left: 1px solid var(--surface-border);
       z-index: 2;
     }
-
     .popover-window {
       width: 360px;
-      height: 480px;
-      border-radius: 14px;
-      background: var(--glass-bg);
-      backdrop-filter: blur(28px) saturate(185%);
-      -webkit-backdrop-filter: blur(28px) saturate(185%);
-      box-shadow: var(--shadow-popover);
-      border: 1px solid var(--card-border);
+      height: 486px;
+      border-radius: 18px;
+      background: var(--surface-bg);
+      backdrop-filter: var(--surface-blur);
+      -webkit-backdrop-filter: var(--surface-blur);
+      box-shadow: var(--surface-shadow);
+      border: 1px solid var(--surface-border);
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      transition: opacity 0.18s ease, transform 0.18s ease;
+      transition: background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
     }
 
-    .popover-anchor.hidden {
-      display: none;
-    }
-
-    .popover-header {
-      padding: 12px 13px;
-      border-bottom: 1px solid var(--divider);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .popover-title-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .brand-group {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-    }
-
+    .popover-header { padding: 12px 13px; border-bottom: 1px solid var(--divider); display: flex; flex-direction: column; gap: 10px; }
+    .popover-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .brand-group { display: flex; align-items: center; gap: 9px; }
     .brand-symbol {
-      width: 28px;
-      height: 28px;
-      border-radius: 7px;
+      width: 30px; height: 30px; border-radius: 9px;
       background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
       color: var(--accent);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: color 0.2s, background 0.2s;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: var(--card-inner-glow);
     }
+    .brand-symbol.paused { background: var(--card-subtle); border-color: var(--card-border); color: var(--text-tertiary); }
+    .brand-name { font-size: 14px; font-weight: 700; letter-spacing: -0.015em; }
+    .status-line { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--text-secondary); margin-top: 1px; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 2.5px var(--success-soft); }
+    .status-dot.paused { background: var(--warning); box-shadow: 0 0 0 2.5px var(--warning-soft); }
 
-    .brand-symbol.paused {
-      background: var(--card-subtle);
-      color: var(--text-tertiary);
-    }
-
-    .brand-name {
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-
-    .status-line {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 12px;
+    .header-right-controls { display: flex; align-items: center; gap: 8px; }
+    .quick-style-btn {
+      height: 24px;
+      padding: 0 8px;
+      border-radius: 99px;
+      border: 1px solid var(--card-border);
+      background: var(--btn-bg);
       color: var(--text-secondary);
-      margin-top: 1px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: all 0.14s ease;
     }
+    .quick-style-btn:hover { background: var(--btn-hover); color: var(--text-primary); }
 
-    .status-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--success);
-      box-shadow: 0 0 0 2px var(--success-soft);
-    }
-
-    .status-dot.paused {
-      background: var(--warning);
-      box-shadow: 0 0 0 2px var(--warning-soft);
-    }
-
-    .header-metrics-row {
-      display: grid;
-      grid-template-columns: 1fr 1.15fr;
-      gap: 9px;
-      align-items: stretch;
-    }
-
+    .header-metrics-row { display: grid; grid-template-columns: 1fr 1.15fr; gap: 9px; align-items: stretch; }
     .metric-card {
-      background: var(--card-subtle);
-      border-radius: 9px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--card-inner-glow);
+      border-radius: 11px;
       padding: 7px 10px;
       display: flex;
       flex-direction: column;
       justify-content: center;
     }
-
-    .metric-label {
-      font-size: 11px;
-      color: var(--text-secondary);
-    }
-
-    .metric-value {
-      font-size: 15px;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: -0.01em;
-      margin-top: 1px;
-    }
+    .metric-label { font-size: 10.5px; color: var(--text-secondary); font-weight: 500; }
+    .metric-value { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.015em; margin-top: 1px; }
 
     /* Buttons */
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      border-radius: 7px;
-      font-family: inherit;
-      font-size: 12.5px;
-      font-weight: 500;
-      padding: 6px 11px;
-      border: 1px solid var(--card-border);
-      background: var(--btn-bg);
-      color: var(--text-primary);
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-      transition: all 0.14s ease;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      border-radius: 9px; font-family: inherit; font-size: 12.5px; font-weight: 500;
+      padding: 6px 11px; border: 1px solid var(--card-border);
+      background: var(--btn-bg); color: var(--text-primary);
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
+      box-shadow: var(--card-inner-glow);
+      transition: all 0.15s ease;
     }
-
-    .btn:hover:not(:disabled) {
-      background: var(--btn-hover);
-      filter: brightness(1.02);
-    }
-
-    .btn:active:not(:disabled) {
-      transform: scale(0.98);
-    }
-
-    .btn:disabled {
-      opacity: 0.55;
-      cursor: default;
-    }
-
+    .btn:hover:not(:disabled) { background: var(--btn-hover); transform: translateY(-0.5px); }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: default; }
     .btn-primary {
-      background: var(--accent);
-      color: #ffffff;
-      border-color: transparent;
-      font-weight: 600;
-      box-shadow: 0 1px 3px rgba(0, 122, 255, 0.35);
+      background: linear-gradient(180deg, var(--accent) 0%, rgba(var(--accent-rgb), 0.88) 100%);
+      color: #ffffff; border-color: rgba(255, 255, 255, 0.28); font-weight: 600;
+      box-shadow: 0 4px 14px rgba(var(--accent-rgb), 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.35);
     }
-
-    .btn-primary:hover:not(:disabled) {
-      background: var(--accent);
-      filter: brightness(1.08);
-    }
-
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); background: linear-gradient(180deg, var(--accent) 0%, rgba(var(--accent-rgb), 0.88) 100%); }
     .btn-danger {
-      background: var(--danger);
-      color: #ffffff;
-      border-color: transparent;
-      font-weight: 600;
+      background: linear-gradient(180deg, #ff453a 0%, #e02d24 100%);
+      color: #ffffff; border-color: rgba(255, 255, 255, 0.22); font-weight: 600;
+      box-shadow: 0 3px 10px rgba(255, 59, 48, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.28);
     }
+    .btn-danger:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-sm { padding: 4.5px 9.5px; font-size: 12px; border-radius: 7px; }
+    .btn-xs { padding: 3px 8px; font-size: 11.5px; border-radius: 6px; }
+    .btn-link { background: transparent; border: none; color: var(--accent); padding: 2px 4px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .btn-link:hover { text-decoration: underline; }
+    .btn-plain { background: transparent; border: none; color: var(--text-primary); padding: 4px 7px; border-radius: 7px; font-size: 12.5px; font-weight: 500; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+    .btn-plain:hover { background: var(--card-subtle); }
 
-    .btn-danger:hover:not(:disabled) {
-      background: var(--danger);
-      filter: brightness(1.08);
-    }
-
-    .btn-sm {
-      padding: 4px 9px;
-      font-size: 12px;
-      border-radius: 6px;
-    }
-
-    .btn-xs {
-      padding: 3px 8px;
-      font-size: 11.5px;
-      border-radius: 5px;
-    }
-
-    .btn-link {
-      background: transparent;
-      border: none;
-      color: var(--accent);
-      padding: 2px 4px;
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-
-    .btn-link:hover {
-      text-decoration: underline;
-    }
-
-    .btn-plain {
-      background: transparent;
-      border: none;
-      color: var(--text-primary);
-      padding: 4px 6px;
-      border-radius: 6px;
-      font-size: 13px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      cursor: pointer;
-    }
-
-    .btn-plain:hover {
-      background: var(--card-subtle);
-    }
-
-    /* Native macOS Toggle Switch */
-    .mac-switch {
-      position: relative;
-      display: inline-block;
-      width: 34px;
-      height: 19px;
-      flex-shrink: 0;
-    }
-
-    .mac-switch input {
-      opacity: 0;
-      width: 0;
-      height: 0;
-    }
-
-    .mac-switch-track {
-      position: absolute;
-      inset: 0;
-      border-radius: 99px;
-      background: rgba(120, 128, 145, 0.35);
-      transition: background 0.18s ease;
-      cursor: pointer;
-    }
-
-    .mac-switch-track::after {
-      content: "";
-      position: absolute;
-      top: 2px;
-      left: 2px;
-      width: 15px;
-      height: 15px;
-      border-radius: 50%;
-      background: #ffffff;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
-      transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
-    }
-
-    .mac-switch input:checked + .mac-switch-track {
-      background: var(--accent);
-    }
-
-    .mac-switch input:checked + .mac-switch-track::after {
-      transform: translateX(15px);
-    }
+    /* macOS Switch */
+    .mac-switch { position: relative; display: inline-block; width: 34px; height: 19px; flex-shrink: 0; }
+    .mac-switch input { opacity: 0; width: 0; height: 0; }
+    .mac-switch-track { position: absolute; inset: 0; border-radius: 99px; background: rgba(120, 128, 145, 0.42); transition: background 0.18s ease; cursor: pointer; }
+    .mac-switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.30); transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1); }
+    .mac-switch input:checked + .mac-switch-track { background: var(--accent); }
+    .mac-switch input:checked + .mac-switch-track::after { transform: translateX(15px); }
 
     /* Popover Scroll Body */
-    .popover-body {
-      flex: 1;
-      overflow-y: auto;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
+    .popover-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+    .popover-body::-webkit-scrollbar { width: 5px; }
+    .popover-body::-webkit-scrollbar-thumb { background: rgba(128, 136, 152, 0.35); border-radius: 99px; }
 
-    .popover-body::-webkit-scrollbar {
-      width: 6px;
-    }
-    .popover-body::-webkit-scrollbar-thumb {
-      background: rgba(128, 136, 152, 0.35);
-      border-radius: 99px;
-    }
+    .status-banner { display: flex; align-items: center; gap: 7px; padding: 7px 10px; border-radius: 10px; background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--text-primary); font-size: 12px; line-height: 1.35; }
+    .status-banner.error { background: var(--danger-soft); border-color: rgba(255, 59, 48, 0.35); }
+    .status-banner-close { margin-left: auto; border: none; background: transparent; color: var(--text-secondary); cursor: pointer; font-size: 12px; padding: 2px 4px; }
 
-    .status-banner {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      padding: 7px 10px;
-      border-radius: 8px;
-      background: var(--accent-soft);
-      color: var(--text-primary);
-      font-size: 12px;
-      line-height: 1.35;
-    }
-
-    .status-banner.error {
-      background: var(--danger-soft);
-    }
-
-    .status-banner-close {
-      margin-left: auto;
-      border: none;
-      background: transparent;
-      color: var(--text-secondary);
-      cursor: pointer;
-      font-size: 12px;
-      padding: 2px 4px;
-    }
-
-    .section-header-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 6px;
-    }
-
-    .section-title {
-      font-size: 11.5px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      display: flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .section-title.accent {
-      color: var(--accent);
-    }
-
-    .count-pill {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 1px 7px;
-      border-radius: 99px;
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
+    .section-header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .section-title { font-size: 11.5px; font-weight: 700; color: var(--text-secondary); display: flex; align-items: center; gap: 5px; }
+    .section-title.accent { color: var(--accent); }
+    .count-pill { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
 
     .pending-card {
       background: var(--accent-soft);
       border: 1px solid var(--accent-border);
-      border-radius: 10px;
+      box-shadow: var(--card-inner-glow);
+      border-radius: 12px;
       padding: 10px;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
-
-    .pending-card-top {
-      display: flex;
-      align-items: flex-start;
-      gap: 9px;
-    }
-
+    .pending-card-top { display: flex; align-items: flex-start; gap: 9px; }
     .dmg-icon {
-      width: 30px;
-      height: 30px;
-      border-radius: 7px;
+      width: 30px; height: 30px; border-radius: 8px;
       background: linear-gradient(160deg, #f3f6fb, #cfd8e8);
-      border: 1px solid rgba(0, 0, 0, 0.14);
-      color: #364154;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
-      font-weight: 800;
-      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.14); color: #364154;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 10.5px; font-weight: 800; flex-shrink: 0;
     }
+    .pending-title { font-size: 13px; font-weight: 650; }
+    .pending-sub { font-size: 12px; color: var(--text-secondary); line-height: 1.35; margin-top: 2px; }
+    .pending-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-    .pending-title {
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    .pending-sub {
-      font-size: 12px;
-      color: var(--text-secondary);
-      line-height: 1.35;
-      margin-top: 2px;
-    }
-
-    .pending-actions {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .activity-list {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
+    .activity-list { display: flex; flex-direction: column; gap: 6px; }
+    .activity-list.compact { gap: 4px; }
     .activity-row {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 7px 9px;
-      border-radius: 9px;
-      background: var(--card-subtle);
+      display: flex; align-items: center; gap: 9px;
+      padding: 7px 9px; border-radius: 10px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--card-inner-glow);
       transition: background 0.14s ease;
     }
+    .activity-list.compact .activity-row { padding: 5px 8px; }
+    .activity-row:hover { background: var(--card-hover); }
+    .file-badge { width: 26px; height: 26px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; background: var(--card-subtle); border: 1px solid var(--card-border); }
+    .activity-meta { flex: 1; min-width: 0; }
+    .activity-file { font-size: 12.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .activity-sub { font-size: 11px; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+    .activity-detail { font-size: 10.5px; color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 1px; }
+    .undone-label { font-size: 11px; color: var(--text-tertiary); font-weight: 500; }
 
-    .activity-row:hover {
-      background: var(--card-bg);
-    }
+    .popover-footer { padding: 8px 12px; border-top: 1px solid var(--divider); display: flex; align-items: center; justify-content: space-between; }
+    .footer-theme-chip { font-size: 10.5px; font-weight: 600; color: var(--text-tertiary); }
 
-    .file-badge {
-      width: 26px;
-      height: 26px;
-      border-radius: 6px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      font-weight: 700;
-      flex-shrink: 0;
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-    }
-
-    .activity-meta {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .activity-file {
-      font-size: 12.5px;
-      font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .activity-sub {
-      font-size: 11px;
-      color: var(--text-secondary);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      margin-top: 1px;
-    }
-
-    .activity-detail {
-      font-size: 10.5px;
-      color: var(--text-tertiary);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      margin-top: 1px;
-    }
-
-    .undone-label {
-      font-size: 11px;
-      color: var(--text-tertiary);
-      font-weight: 500;
-    }
-
-    .popover-footer {
-      padding: 8px 12px;
-      border-top: 1px solid var(--divider);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    /* Settings Window (620 x 470) */
+    /* Settings Window (640 x 500) */
     .settings-window {
-      width: 620px;
+      width: 644px;
       max-width: 100%;
-      min-height: 470px;
-      border-radius: 14px;
-      background: var(--glass-bg);
-      backdrop-filter: blur(28px) saturate(185%);
-      -webkit-backdrop-filter: blur(28px) saturate(185%);
-      box-shadow: var(--shadow-window);
-      border: 1px solid var(--card-border);
+      min-height: 492px;
+      border-radius: 18px;
+      background: var(--surface-bg);
+      backdrop-filter: var(--surface-blur);
+      -webkit-backdrop-filter: var(--surface-blur);
+      box-shadow: var(--surface-shadow);
+      border: 1px solid var(--surface-border);
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      transition: background 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
     }
+    .settings-window.hidden { display: none; }
 
-    .settings-window.hidden {
-      display: none;
-    }
-
-    .window-titlebar {
-      padding: 10px 14px 8px;
-      border-bottom: 1px solid var(--divider);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      background: rgba(127, 127, 127, 0.04);
-    }
-
-    .window-chrome-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .traffic-lights {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .tl-btn {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      border: none;
-      cursor: pointer;
-      padding: 0;
-    }
+    .window-titlebar { padding: 10px 14px 8px; border-bottom: 1px solid var(--divider); display: flex; flex-direction: column; gap: 9px; background: var(--titlebar-tint); }
+    .window-chrome-row { display: flex; align-items: center; justify-content: space-between; }
+    .traffic-lights { display: flex; align-items: center; gap: 8px; }
+    .tl-btn { width: 12px; height: 12px; border-radius: 50%; border: none; cursor: pointer; padding: 0; }
     .tl-red { background: #ff5f57; }
     .tl-yellow { background: #febc2e; }
     .tl-green { background: #28c840; }
+    .window-title { font-size: 13px; font-weight: 650; color: var(--text-primary); }
 
-    .window-title {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-
-    .settings-tabs {
-      display: flex;
-      justify-content: center;
-      gap: 6px;
-      overflow-x: auto;
-    }
-
+    .settings-tabs { display: flex; justify-content: center; gap: 5px; overflow-x: auto; }
     .settings-tab {
-      border: none;
+      border: 1px solid transparent;
       background: transparent;
       color: var(--text-secondary);
-      border-radius: 8px;
-      padding: 6px 12px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      cursor: pointer;
-      font-family: inherit;
-      font-size: 11.5px;
-      font-weight: 500;
-      min-width: 104px;
-      transition: background 0.14s, color 0.14s;
+      border-radius: 9px;
+      padding: 5.5px 10px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 500; min-width: 94px;
+      transition: all 0.14s ease;
     }
+    .settings-tab:hover { background: var(--card-subtle); color: var(--text-primary); }
+    .settings-tab.active { background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent); font-weight: 650; }
 
-    .settings-tab:hover {
-      background: var(--card-subtle);
-      color: var(--text-primary);
-    }
-
-    .settings-tab.active {
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-weight: 600;
-    }
-
-    .settings-body {
-      flex: 1;
-      padding: 16px 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      overflow-y: auto;
-    }
-
-    .form-section-title {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      margin-bottom: 6px;
-      padding-left: 4px;
-    }
-
-    .form-group {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
-      border-radius: 10px;
-      overflow: hidden;
-    }
-
-    .form-row {
-      padding: 9px 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .form-row + .form-row {
-      border-top: 1px solid var(--divider);
-    }
-
-    .form-row-stack {
-      padding: 11px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-    }
-
-    .form-row-stack + .form-row,
-    .form-row + .form-row-stack,
-    .form-row-stack + .form-row-stack {
-      border-top: 1px solid var(--divider);
-    }
-
-    .row-main {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .row-title {
-      font-size: 13px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      flex-wrap: wrap;
-    }
-
-    .row-sub {
-      font-size: 11.5px;
-      color: var(--text-secondary);
-      margin-top: 2px;
-      line-height: 1.35;
-    }
-
-    .mono-path {
-      font-family: ui-monospace, "SF Mono", Menlo, monospace;
-      font-size: 11.5px;
-      color: var(--text-secondary);
-    }
-
-    .pill-badge {
-      font-size: 10.5px;
-      font-weight: 600;
-      padding: 2px 7px;
-      border-radius: 99px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
+    .settings-body { flex: 1; padding: 14px 18px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+    .form-section-title { font-size: 11.5px; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px; padding-left: 4px; letter-spacing: 0.01em; }
+    .form-group { background: var(--card-bg); border: 1px solid var(--card-border); box-shadow: var(--card-inner-glow); border-radius: 12px; overflow: hidden; }
+    .form-row { padding: 9px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .form-row + .form-row { border-top: 1px solid var(--divider); }
+    .form-row-stack { padding: 11px 14px; display: flex; flex-direction: column; gap: 7px; }
+    .form-row-stack + .form-row, .form-row + .form-row-stack, .form-row-stack + .form-row-stack { border-top: 1px solid var(--divider); }
+    .row-main { flex: 1; min-width: 0; }
+    .row-title { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .row-sub { font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; line-height: 1.35; }
+    .mono-path { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px; color: var(--text-secondary); }
+    .pill-badge { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 99px; display: inline-flex; align-items: center; gap: 4px; }
     .pill-green { background: var(--success-soft); color: var(--success); }
     .pill-blue { background: var(--accent-soft); color: var(--accent); }
     .pill-orange { background: var(--warning-soft); color: var(--warning); }
+    .form-footer-note { font-size: 11.5px; color: var(--text-secondary); padding: 0 4px; line-height: 1.4; }
 
-    .form-footer-note {
-      font-size: 11.5px;
-      color: var(--text-secondary);
-      padding: 0 4px;
-      line-height: 1.4;
-    }
-
-    /* Segmented Control */
-    .segmented {
-      display: inline-flex;
-      background: var(--card-subtle);
-      padding: 2px;
-      border-radius: 7px;
-      border: 1px solid var(--card-border);
-    }
-
-    .segmented button {
-      border: none;
-      background: transparent;
-      color: var(--text-secondary);
+    /* Appearance Studio Theme Cards */
+    .theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .theme-tile {
+      text-align: left;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1.5px solid var(--card-border);
+      background: var(--card-bg);
+      box-shadow: var(--card-inner-glow);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      color: var(--text-primary);
       font-family: inherit;
-      font-size: 12px;
-      font-weight: 500;
-      padding: 4px 16px;
-      border-radius: 5px;
-      cursor: pointer;
+      transition: all 0.16s ease;
     }
-
-    .segmented button.active {
-      background: var(--btn-bg);
-      color: var(--text-primary);
-      font-weight: 600;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-    }
-
-    /* Range Slider */
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
-
-    .slider-ticks {
+    .theme-tile:hover { transform: translateY(-1px); background: var(--card-hover); }
+    .theme-tile.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.18); }
+    .theme-thumb {
+      height: 50px;
+      border-radius: 8px;
+      padding: 5px;
       display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      color: var(--text-tertiary);
-    }
-
-    /* Rule Row Controls */
-    .rule-controls {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      flex-shrink: 0;
-    }
-
-    .icon-mini-btn {
-      width: 24px;
-      height: 24px;
-      border-radius: 5px;
-      border: 1px solid var(--card-border);
-      background: var(--btn-bg);
-      color: var(--text-secondary);
-      display: inline-flex;
       align-items: center;
       justify-content: center;
-      cursor: pointer;
-      font-size: 11px;
-    }
-
-    .icon-mini-btn:hover {
-      color: var(--text-primary);
-      background: var(--btn-hover);
-    }
-
-    .icon-mini-btn.danger:hover {
-      color: var(--danger);
-      border-color: var(--danger);
-    }
-
-    /* Modal Sheet for Rule Editor */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.32);
-      backdrop-filter: blur(4px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-      padding: 16px;
-    }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal-sheet {
-      width: 480px;
-      max-width: 100%;
-      border-radius: 14px;
-      background: var(--glass-solid);
-      border: 1px solid var(--card-border);
-      box-shadow: var(--shadow-window);
+      position: relative;
       overflow: hidden;
     }
-
-    .modal-header {
-      padding: 14px 16px;
-      border-bottom: 1px solid var(--divider);
-      font-size: 14px;
-      font-weight: 700;
-    }
-
-    .modal-body {
-      padding: 14px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 11px;
-    }
-
-    .field-label {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-secondary);
-    }
-
-    .text-input, .select-input {
-      width: 100%;
-      padding: 7px 10px;
+    .theme-mini-card {
+      width: 82%;
+      height: 36px;
       border-radius: 7px;
-      border: 1px solid var(--card-border);
-      background: var(--input-bg);
-      color: var(--text-primary);
-      font-family: inherit;
-      font-size: 13px;
-    }
-
-    .modal-footer {
-      padding: 12px 16px;
-      border-top: 1px solid var(--divider);
+      padding: 5px 8px;
       display: flex;
-      justify-content: flex-end;
-      gap: 8px;
+      flex-direction: column;
+      justify-content: space-between;
     }
+    .theme-tile-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .theme-tile-name { font-size: 12.5px; font-weight: 700; display: flex; align-items: center; gap: 5px; }
+    .theme-tile-desc { font-size: 11px; color: var(--text-secondary); line-height: 1.3; }
 
-    /* Interactive Demo Simulator Bar */
-    .simulator-bar {
+    .swatch-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; }
+    .swatch-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      border: none; background: transparent; cursor: pointer; font-family: inherit;
+      color: var(--text-secondary); font-size: 11px; font-weight: 500; flex: 1;
+    }
+    .swatch-btn.selected { color: var(--text-primary); font-weight: 650; }
+    .swatch-dot {
+      width: 24px; height: 24px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; color: #fff; font-size: 11px; font-weight: 800;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
+      transition: transform 0.15s ease;
+    }
+    .swatch-btn:hover .swatch-dot { transform: scale(1.1); }
+    .swatch-btn.selected .swatch-dot { box-shadow: 0 0 0 2.5px var(--modal-bg), 0 0 0 4.5px var(--accent); }
+
+    .segmented { display: inline-flex; background: var(--card-subtle); padding: 2px; border-radius: 8px; border: 1px solid var(--card-border); }
+    .segmented button { border: none; background: transparent; color: var(--text-secondary); font-family: inherit; font-size: 12px; font-weight: 500; padding: 4px 14px; border-radius: 6px; cursor: pointer; }
+    .segmented button.active { background: var(--btn-bg); color: var(--text-primary); font-weight: 650; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .slider-ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-tertiary); }
+
+    .rule-controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .icon-mini-btn { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--card-border); background: var(--btn-bg); color: var(--text-secondary); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 11px; }
+    .icon-mini-btn:hover { color: var(--text-primary); background: var(--btn-hover); }
+    .icon-mini-btn.danger:hover { color: var(--danger); border-color: var(--danger); }
+
+    /* Modal Sheet */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.36); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet { width: 480px; max-width: 100%; border-radius: 16px; background: var(--modal-bg); border: 1px solid var(--surface-border); box-shadow: var(--surface-shadow); overflow: hidden; }
+    .modal-header { padding: 14px 16px; border-bottom: 1px solid var(--divider); font-size: 14px; font-weight: 700; }
+    .modal-body { padding: 14px 16px; display: flex; flex-direction: column; gap: 11px; }
+    .field-label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+    .text-input, .select-input { width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--card-border); background: var(--input-bg); color: var(--text-primary); font-family: inherit; font-size: 13px; }
+    .modal-footer { padding: 12px 16px; border-top: 1px solid var(--divider); display: flex; justify-content: flex-end; gap: 8px; }
+
+    /* Floating Interactive Design Studio Bar */
+    .studio-bar {
       position: fixed;
-      bottom: 78px;
+      bottom: 74px;
       left: 50%;
       transform: translateX(-50%);
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      padding: 8px 12px;
+      gap: 6px;
+      padding: 7px 11px;
       border-radius: 99px;
-      background: var(--glass-bg);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
-      border: 1px solid var(--card-border);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
-      z-index: 800;
+      background: var(--surface-bg);
+      backdrop-filter: var(--surface-blur);
+      -webkit-backdrop-filter: var(--surface-blur);
+      border: 1px solid var(--surface-border);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+      z-index: 820;
       max-width: calc(100vw - 24px);
     }
-
-    body.clean-mode .simulator-bar {
-      display: none;
+    body.clean-mode .studio-bar { display: none; }
+    .studio-sep { width: 1px; height: 20px; background: var(--divider); margin: 0 2px; }
+    .style-pill {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 4.5px 10px;
+      border-radius: 99px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
     }
+    .style-pill:hover { background: var(--card-subtle); color: var(--text-primary); }
+    .style-pill.active { background: var(--accent); color: #ffffff; box-shadow: 0 2px 8px rgba(var(--accent-rgb), 0.4); }
 
-    .sim-tag {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--accent);
-      padding: 0 6px;
-    }
-
-    /* macOS Sonoma Dock */
+    /* macOS Dock */
     .macos-dock {
       position: fixed;
       bottom: 10px;
@@ -1205,103 +782,39 @@
       transform: translateX(-50%);
       height: 54px;
       padding: 6px 10px;
-      border-radius: 16px;
+      border-radius: 17px;
       background: var(--dock-bg);
-      backdrop-filter: blur(22px) saturate(180%);
-      -webkit-backdrop-filter: blur(22px) saturate(180%);
-      border: 1px solid rgba(255, 255, 255, 0.32);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+      backdrop-filter: blur(28px) saturate(195%);
+      -webkit-backdrop-filter: blur(28px) saturate(195%);
+      border: 1px solid rgba(255, 255, 255, 0.34);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.45);
       display: flex;
       align-items: center;
       gap: 10px;
       z-index: 750;
     }
+    .dock-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 19px; position: relative; cursor: pointer; transition: transform 0.16s ease; }
+    .dock-icon:hover { transform: translateY(-4px) scale(1.08); }
+    .dock-icon.has-dot::after { content: ""; position: absolute; bottom: -5px; width: 4px; height: 4px; border-radius: 50%; background: var(--menubar-text); opacity: 0.78; }
+    .dock-agenttidy { background: linear-gradient(155deg, var(--accent), rgba(var(--accent-rgb), 0.72)); color: #fff; box-shadow: 0 4px 12px rgba(var(--accent-rgb), 0.42); }
+    .dock-agenttidy.hidden { display: none; }
+    .dock-divider { width: 1px; height: 30px; background: var(--divider); margin: 0 2px; }
 
-    .dock-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 19px;
-      position: relative;
-      cursor: pointer;
-      transition: transform 0.16s ease;
-    }
+    .spinner { width: 13px; height: 13px; border: 2px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
-    .dock-icon:hover {
-      transform: translateY(-4px) scale(1.08);
-    }
-
-    .dock-icon.has-dot::after {
-      content: "";
-      position: absolute;
-      bottom: -5px;
-      width: 4px;
-      height: 4px;
-      border-radius: 50%;
-      background: var(--text-primary);
-      opacity: 0.7;
-    }
-
-    .dock-agenttidy {
-      background: linear-gradient(155deg, #2d7ef7, #1c5ed9);
-      color: #fff;
-      box-shadow: 0 4px 10px rgba(28, 94, 217, 0.35);
-    }
-
-    .dock-agenttidy.hidden {
-      display: none;
-    }
-
-    .dock-divider {
-      width: 1px;
-      height: 30px;
-      background: var(--divider);
-      margin: 0 2px;
-    }
-
-    /* Spinner */
-    .spinner {
-      width: 13px;
-      height: 13px;
-      border: 2px solid rgba(255, 255, 255, 0.35);
-      border-top-color: #fff;
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
-    }
-
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
-
-    @media (max-width: 1040px) {
-      .desktop-files {
-        display: none;
-      }
-    }
-
+    @media (max-width: 1060px) { .desktop-files { display: none; } }
     @media (max-width: 680px) {
-      .desktop-stage {
-        padding: 40px 10px 140px;
-      }
-      .popover-window {
-        width: 100%;
-        max-width: 360px;
-      }
-      .settings-window {
-        width: 100%;
-      }
-      .simulator-bar {
-        border-radius: 16px;
-        bottom: 72px;
-      }
+      .desktop-stage { padding: 40px 10px 175px; }
+      .popover-window { width: 100%; max-width: 360px; }
+      .settings-window { width: 100%; }
+      .theme-grid { grid-template-columns: 1fr; }
+      .studio-bar { border-radius: 18px; bottom: 72px; }
     }
   </style>
 </head>
-<body>
-  <!-- macOS Sonoma Top Menu Bar -->
+<body data-style="liquidGlass" data-mode="light" data-wallpaper="aurora">
+  <!-- macOS Menu Bar -->
   <header class="macos-menubar">
     <div class="menubar-left">
       <span class="menubar-item" aria-label="Apple menu" style="padding: 2px 6px;">
@@ -1325,21 +838,16 @@
         <span id="menuBarBadge" class="menubar-badge">1</span>
       </button>
       <span class="menubar-item" style="font-size: 12px;">Wi-Fi</span>
-      <span class="menubar-item" id="clockText" style="font-size: 12.5px; font-variant-numeric: tabular-nums;">Mon 9:41 AM</span>
+      <span class="menubar-item" style="font-size: 12.5px; font-variant-numeric: tabular-nums;">Mon 9:41 AM</span>
     </div>
   </header>
 
-  <!-- Native Actionable macOS Notification Stack -->
   <div id="notifStack" class="macos-notification-stack" aria-live="polite"></div>
-
-  <!-- Simulated Desktop Icons -->
   <aside id="desktopFiles" class="desktop-files" aria-hidden="true"></aside>
 
-  <!-- Main Stage -->
   <main class="desktop-stage">
     <div class="workspace-canvas">
-
-      <!-- Settings Window (620 x 470) -->
+      <!-- Settings Window (5 Tabs including Appearance) -->
       <section id="settingsWindow" class="settings-window" aria-label="AgentTidy Settings Window">
         <div class="window-titlebar">
           <div class="window-chrome-row">
@@ -1352,24 +860,17 @@
             <div style="width: 52px;"></div>
           </div>
           <nav class="settings-tabs" role="tablist">
-            <button class="settings-tab active" data-tab="folders" role="tab">
-              <span>📁</span><span>Folders &amp; Access</span>
-            </button>
-            <button class="settings-tab" data-tab="rules" role="tab">
-              <span>⚡</span><span>Sorting Rules</span>
-            </button>
-            <button class="settings-tab" data-tab="screenshots" role="tab">
-              <span>📸</span><span>Screenshots</span>
-            </button>
-            <button class="settings-tab" data-tab="dmg" role="tab">
-              <span>💿</span><span>DMG Cleanup</span>
-            </button>
+            <button class="settings-tab" data-tab="folders" role="tab"><span>📁</span><span>Folders</span></button>
+            <button class="settings-tab" data-tab="rules" role="tab"><span>⚡</span><span>Sorting Rules</span></button>
+            <button class="settings-tab" data-tab="screenshots" role="tab"><span>📸</span><span>Screenshots</span></button>
+            <button class="settings-tab" data-tab="dmg" role="tab"><span>💿</span><span>DMG Cleanup</span></button>
+            <button class="settings-tab active" data-tab="appearance" role="tab"><span>✨</span><span>Appearance</span></button>
           </nav>
         </div>
         <div id="settingsBody" class="settings-body"></div>
       </section>
 
-      <!-- MenuBarExtra Popover (360 x 480) -->
+      <!-- MenuBarExtra Popover (360 x 486) -->
       <aside id="popoverAnchor" class="popover-anchor" aria-label="AgentTidy Menu Bar Popover">
         <div class="popover-caret"></div>
         <div class="popover-window">
@@ -1390,10 +891,13 @@
                   </div>
                 </div>
               </div>
-              <label class="mac-switch" title="Pause / Resume background watcher">
-                <input type="checkbox" id="activeToggle" checked />
-                <span class="mac-switch-track"></span>
-              </label>
+              <div class="header-right-controls">
+                <button id="quickCycleStyleBtn" class="quick-style-btn" title="Cycle visual style">💧 Glass</button>
+                <label class="mac-switch" title="Pause / Resume background watcher">
+                  <input type="checkbox" id="activeToggle" checked />
+                  <span class="mac-switch-track"></span>
+                </label>
+              </div>
             </div>
 
             <div class="header-metrics-row">
@@ -1412,31 +916,35 @@
 
           <div class="popover-footer">
             <button id="openSettingsBtn" class="btn-plain">⚙️ Settings…</button>
+            <span id="footerThemeChip" class="footer-theme-chip">Liquid Glass</span>
             <button id="quitBtn" class="btn-plain" style="color: var(--text-secondary);">⏻ Quit</button>
           </div>
         </div>
       </aside>
-
     </div>
   </main>
 
-  <!-- Interactive Demo Controls -->
-  <div class="simulator-bar" role="toolbar" aria-label="Interactive Simulator Controls">
-    <span class="sim-tag">Interactive Demo</span>
-    <button id="simInstallBtn" class="btn btn-sm">💿 Simulate App Install</button>
-    <button id="simDropBtn" class="btn btn-sm">📥 Drop File in Downloads</button>
-    <button id="simNotifBtn" class="btn btn-sm">🔔 Show macOS Banner</button>
-    <button id="simThemeBtn" class="btn btn-sm">🌗 Dark Mode</button>
-    <button id="simToggleSettingsBtn" class="btn btn-sm">⚙️ Toggle Settings</button>
+  <!-- Floating Interactive Design Studio & Simulator Bar -->
+  <div class="studio-bar" role="toolbar" aria-label="Visual Style & Simulator Controls">
+    <button class="style-pill active" data-pick-style="liquidGlass">💧 Liquid Glass</button>
+    <button class="style-pill" data-pick-style="frostedSonoma">🪟 Frosted Sonoma</button>
+    <button class="style-pill" data-pick-style="midnightObsidian">🌑 Midnight Obsidian</button>
+    <button class="style-pill" data-pick-style="softCeramic">☀️ Soft Ceramic</button>
+    <div class="studio-sep"></div>
+    <button id="simModeBtn" class="btn btn-xs">🌗 Dark Glass</button>
+    <button id="simWallpaperBtn" class="btn btn-xs">🖼️ Wallpaper</button>
+    <div class="studio-sep"></div>
+    <button id="simInstallBtn" class="btn btn-xs">💿 Simulate .dmg</button>
+    <button id="simDropBtn" class="btn btn-xs">📥 Drop File</button>
   </div>
 
-  <!-- macOS Sonoma Dock -->
+  <!-- macOS Dock -->
   <footer class="macos-dock" aria-label="macOS Dock">
     <div class="dock-icon has-dot" style="background: linear-gradient(160deg, #43a2ff, #1f74e8); color: #fff;" title="Finder">😊</div>
     <div class="dock-icon" style="background: linear-gradient(160deg, #60d394, #28a745); color: #fff;" title="Messages">💬</div>
     <div class="dock-icon" style="background: linear-gradient(160deg, #63b3ed, #3182ce); color: #fff;" title="Safari">🧭</div>
     <div class="dock-icon" style="background: linear-gradient(160deg, #2b3240, #161a24); color: #fff;" title="Terminal">&gt;_</div>
-    <div id="dockAgentTidy" class="dock-icon dock-agenttidy has-dot hidden" title="AgentTidy (Dock visibility enabled in Settings)">
+    <div id="dockAgentTidy" class="dock-icon dock-agenttidy has-dot hidden" title="AgentTidy">
       <svg width="22" height="22" viewBox="0 0 18 18" fill="currentColor">
         <path fill-rule="evenodd" d="M2.75 4.25C1.784 4.25 1 5.034 1 6v7.25C1 14.216 1.784 15 2.75 15h10.5c.966 0 1.75-.784 1.75-1.75V9.5a.75.75 0 0 0-1.5 0v3.75a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25V6a.25.25 0 0 1 .25-.25h3.073c.166 0 .325.066.442.183l.884.884c.398.398.938.621 1.501.621h1.1a.75.75 0 0 0 0-1.5h-1.1a.625.625 0 0 1-.442-.183l-.884-.884A2.125 2.125 0 0 0 5.823 4.25H2.75Z"/>
         <path d="M13.75 1.5c.22 0 .412.152.462.366l.35 1.506 1.506.35a.475.475 0 0 1 0 .925l-1.506.35-.35 1.506a.475.475 0 0 1-.925 0l-.35-1.506-1.506-.35a.475.475 0 0 1 0-.925l1.506-.35.35-1.506a.475.475 0 0 1 .463-.366Z"/>
@@ -1452,12 +960,8 @@
     <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="ruleModalTitle">
       <div id="ruleModalTitle" class="modal-header">Add Sorting Rule</div>
       <div class="modal-body">
-        <label class="field-label">
-          Rule Name
-          <input id="ruleNameInput" class="text-input" type="text" placeholder="e.g. Client Deliverables" />
-        </label>
-        <label class="field-label">
-          Match Condition
+        <label class="field-label">Rule Name<input id="ruleNameInput" class="text-input" type="text" placeholder="e.g. Client Deliverables" /></label>
+        <label class="field-label">Match Condition
           <select id="ruleMatchTypeInput" class="select-input">
             <option value="keywords">Filename Keywords</option>
             <option value="regex">Regular Expression</option>
@@ -1466,18 +970,9 @@
             <option value="strayDesktop">Stray Desktop Files</option>
           </select>
         </label>
-        <label class="field-label">
-          Pattern
-          <input id="rulePatternInput" class="text-input" type="text" placeholder="e.g. Invoice, ClientA, Design" />
-        </label>
-        <label class="field-label">
-          Destination Folder
-          <input id="ruleDestInput" class="text-input mono-path" type="text" placeholder="~/Documents/Projects/<ProjectName>" />
-        </label>
-        <label class="field-label">
-          Minimum File Age (Hours)
-          <input id="ruleAgeInput" class="text-input" type="number" min="0" max="720" value="0" />
-        </label>
+        <label class="field-label">Pattern<input id="rulePatternInput" class="text-input" type="text" placeholder="e.g. Invoice, ClientA, Design" /></label>
+        <label class="field-label">Destination Folder<input id="ruleDestInput" class="text-input mono-path" type="text" placeholder="~/Documents/Projects/<ProjectName>" /></label>
+        <label class="field-label">Minimum File Age (Hours)<input id="ruleAgeInput" class="text-input" type="number" min="0" max="720" value="0" /></label>
       </div>
       <div class="modal-footer">
         <button id="cancelRuleModalBtn" class="btn">Cancel</button>
@@ -1489,83 +984,90 @@
   <script>
     const params = new URLSearchParams(window.location.search);
 
+    const styleDefinitions = [
+      {
+        id: 'liquidGlass',
+        name: 'Liquid Glass',
+        shortLabel: '💧 Glass',
+        icon: '💧',
+        desc: 'Apple refractive glass with luminous specular rim highlights',
+        thumbBg: 'linear-gradient(135deg, #38bdf8, #a855f7 60%, #fb923c)',
+        miniBg: 'rgba(255,255,255,0.34)',
+        miniBorder: '1px solid rgba(255,255,255,0.75)',
+        miniInk: '#0f172a'
+      },
+      {
+        id: 'frostedSonoma',
+        name: 'Frosted Sonoma',
+        shortLabel: '🪟 Sonoma',
+        icon: '🪟',
+        desc: 'Classic macOS vibrancy with balanced contrast and clarity',
+        thumbBg: 'linear-gradient(135deg, #bfdbfe, #ddd6fe)',
+        miniBg: 'rgba(255,255,255,0.82)',
+        miniBorder: '1px solid rgba(15,23,42,0.12)',
+        miniInk: '#111827'
+      },
+      {
+        id: 'midnightObsidian',
+        name: 'Midnight Obsidian',
+        shortLabel: '🌑 Obsidian',
+        icon: '🌑',
+        desc: 'Ultra-dark OLED surfaces with razor-thin hairline edges',
+        thumbBg: 'linear-gradient(135deg, #090d16, #1e293b)',
+        miniBg: 'rgba(17,22,36,0.92)',
+        miniBorder: '1px solid rgba(148,163,184,0.28)',
+        miniInk: '#f8fafc'
+      },
+      {
+        id: 'softCeramic',
+        name: 'Soft Ceramic',
+        shortLabel: '☀️ Ceramic',
+        icon: '☀️',
+        desc: 'Warm porcelain alabaster daylight minimalism with soft elevation',
+        thumbBg: 'linear-gradient(135deg, #f5efe6, #e5dacb)',
+        miniBg: '#ffffff',
+        miniBorder: '1px solid rgba(120,104,86,0.18)',
+        miniInk: '#1f1b17'
+      }
+    ];
+
+    const accentPalettes = [
+      { id: 'oceanBlue', name: 'Ocean Blue', hex: '#007aff', rgb: '0, 122, 255' },
+      { id: 'irisPurple', name: 'Iris Purple', hex: '#7c5cff', rgb: '124, 92, 255' },
+      { id: 'mintTeal', name: 'Mint Teal', hex: '#0ea5a4', rgb: '14, 165, 164' },
+      { id: 'sunsetCoral', name: 'Sunset Coral', hex: '#f45866', rgb: '244, 88, 102' },
+      { id: 'graphite', name: 'Graphite', hex: '#64748b', rgb: '100, 116, 139' }
+    ];
+
+    const wallpapers = ['aurora', 'horizon', 'ocean', 'eclipse'];
+
     const state = {
+      style: params.get('style') || 'liquidGlass',
+      mode: params.get('mode') || 'light',
+      accent: params.get('accent') || 'oceanBlue',
+      wallpaper: params.get('wallpaper') || 'aurora',
+      glassIntensity: 0.88,
+      density: 'comfortable',
       isActive: true,
       showDockIcon: params.get('dock') === '1',
       launchAtLogin: true,
       popoverOpen: params.get('popover') !== 'closed',
       settingsOpen: params.get('settings') !== 'closed',
-      activeTab: params.get('tab') || 'folders',
+      activeTab: params.get('tab') || 'appearance',
       totalReclaimedMB: 1420,
       isRunningCleanup: false,
       statusBanner: null,
       errorBanner: null,
       folders: [
-        {
-          kind: 'downloads',
-          name: 'Downloads',
-          icon: '⬇️',
-          path: '~/Downloads',
-          purpose: 'Watch incoming downloads, sort project files, archive screenshots, and match app installers.',
-          bookmarked: true,
-          accessible: true
-        },
-        {
-          kind: 'desktop',
-          name: 'Desktop',
-          icon: '🖥️',
-          path: '~/Desktop',
-          purpose: 'Clean up stray files older than 24 hours and archive old macOS screenshots.',
-          bookmarked: true,
-          accessible: true
-        },
-        {
-          kind: 'applications',
-          name: 'Applications',
-          icon: '🧩',
-          path: '/Applications',
-          purpose: 'Detect newly installed .app bundles to trigger smart .dmg/.pkg cleanup prompts.',
-          bookmarked: true,
-          accessible: true
-        }
+        { kind: 'downloads', name: 'Downloads', icon: '⬇️', path: '~/Downloads', purpose: 'Watch incoming downloads, sort project files, archive screenshots, and match app installers.', bookmarked: true },
+        { kind: 'desktop', name: 'Desktop', icon: '🖥️', path: '~/Desktop', purpose: 'Clean up stray files older than 24 hours and archive old macOS screenshots.', bookmarked: true },
+        { kind: 'applications', name: 'Applications', icon: '🧩', path: '/Applications', purpose: 'Detect newly installed .app bundles to trigger smart .dmg/.pkg cleanup prompts.', bookmarked: true }
       ],
       rules: [
-        {
-          id: 'r1',
-          name: 'Project Keywords Router',
-          enabled: true,
-          matchType: 'keywords',
-          pattern: 'Invoice, ClientA, Design',
-          destination: '~/Documents/Projects/<ProjectName>',
-          minAgeHours: 0
-        },
-        {
-          id: 'r2',
-          name: 'Stray Desktop Cleanup (24h)',
-          enabled: true,
-          matchType: 'strayDesktop',
-          pattern: '',
-          destination: '~/Desktop/Desktop Archive/YYYY-MM/<Category>',
-          minAgeHours: 24
-        },
-        {
-          id: 'r3',
-          name: 'Design Assets by Source Metadata',
-          enabled: false,
-          matchType: 'sourceMetadata',
-          pattern: 'figma.com, utm_source=dribbble, unsplash.com',
-          destination: '~/Documents/Projects/Design',
-          minAgeHours: 0
-        },
-        {
-          id: 'r4',
-          name: 'Archives & Spreadsheets',
-          enabled: false,
-          matchType: 'fileExtensions',
-          pattern: 'csv, xlsx, numbers',
-          destination: '~/Documents/Spreadsheets',
-          minAgeHours: 0
-        }
+        { id: 'r1', name: 'Project Keywords Router', enabled: true, matchType: 'keywords', pattern: 'Invoice, ClientA, Design', destination: '~/Documents/Projects/<ProjectName>', minAgeHours: 0 },
+        { id: 'r2', name: 'Stray Desktop Cleanup (24h)', enabled: true, matchType: 'strayDesktop', pattern: '', destination: '~/Desktop/Desktop Archive/YYYY-MM/<Category>', minAgeHours: 24 },
+        { id: 'r3', name: 'Design Assets by Source Metadata', enabled: false, matchType: 'sourceMetadata', pattern: 'figma.com, utm_source=dribbble, unsplash.com', destination: '~/Documents/Projects/Design', minAgeHours: 0 },
+        { id: 'r4', name: 'Archives & Spreadsheets', enabled: false, matchType: 'fileExtensions', pattern: 'csv, xlsx, numbers', destination: '~/Documents/Spreadsheets', minAgeHours: 0 }
       ],
       screenshotEnabled: true,
       screenshotSchedule: 'daily',
@@ -1575,61 +1077,14 @@
       dmgEnabled: true,
       dmgMinSizeMB: 20,
       dmgAutoEject: true,
-      notifAuthorized: true,
       pendingDMGs: [
-        {
-          id: 'dmg-vscode',
-          appName: 'Visual Studio Code',
-          installer: 'VSCode-darwin-universal.dmg',
-          sizeMB: 245,
-          mountedVolume: '/Volumes/Visual Studio Code'
-        }
+        { id: 'dmg-vscode', appName: 'Visual Studio Code', installer: 'VSCode-darwin-universal.dmg', sizeMB: 245 }
       ],
       activities: [
-        {
-          id: 'a1',
-          file: 'Invoice_Q4_ClientA.pdf',
-          icon: '📄',
-          rule: 'Project Keywords Router',
-          time: '2 min ago',
-          detail: 'Moved to ~/Documents/Projects/Invoice',
-          originalDir: '~/Downloads',
-          canUndo: true,
-          undone: false
-        },
-        {
-          id: 'a2',
-          file: 'Screenshots-2026-11.zip',
-          icon: '🗜️',
-          rule: 'Screenshot Archiver',
-          time: '1 hr ago',
-          detail: 'Archived 14 screenshots • Saved 38.4 MB',
-          originalDir: '',
-          canUndo: false,
-          undone: false
-        },
-        {
-          id: 'a3',
-          file: 'Design_System_v3.fig',
-          icon: '🎨',
-          rule: 'Project Keywords Router',
-          time: '3 hr ago',
-          detail: 'Moved to ~/Documents/Projects/Design',
-          originalDir: '~/Downloads',
-          canUndo: true,
-          undone: false
-        },
-        {
-          id: 'a4',
-          file: 'Meeting_Notes_Old.pdf',
-          icon: '📄',
-          rule: 'Stray Desktop Cleanup (24h)',
-          time: 'Yesterday',
-          detail: 'Moved to ~/Desktop/Desktop Archive/2026-12/Documents',
-          originalDir: '~/Desktop',
-          canUndo: true,
-          undone: false
-        }
+        { id: 'a1', file: 'Invoice_Q4_ClientA.pdf', icon: '📄', rule: 'Project Keywords Router', time: '2 min ago', detail: 'Moved to ~/Documents/Projects/Invoice', originalDir: '~/Downloads', canUndo: true, undone: false },
+        { id: 'a2', file: 'Screenshots-2026-11.zip', icon: '🗜️', rule: 'Screenshot Archiver', time: '1 hr ago', detail: 'Archived 14 screenshots • Saved 38.4 MB', originalDir: '', canUndo: false, undone: false },
+        { id: 'a3', file: 'Design_System_v3.fig', icon: '🎨', rule: 'Project Keywords Router', time: '3 hr ago', detail: 'Moved to ~/Documents/Projects/Design', originalDir: '~/Downloads', canUndo: true, undone: false },
+        { id: 'a4', file: 'Meeting_Notes_Old.pdf', icon: '📄', rule: 'Stray Desktop Cleanup (24h)', time: 'Yesterday', detail: 'Moved to ~/Desktop/Desktop Archive/2026-12/Documents', originalDir: '~/Desktop', canUndo: true, undone: false }
       ],
       desktopIcons: [
         { id: 'df1', icon: '📸', name: 'Screenshot 2026-12-02.png' },
@@ -1640,10 +1095,10 @@
     };
 
     const sampleApps = [
-      { appName: 'Figma', installer: 'Figma-124.2-arm64.dmg', sizeMB: 184, mountedVolume: '/Volumes/Figma' },
-      { appName: 'Raycast', installer: 'Raycast_1.86_universal.dmg', sizeMB: 96, mountedVolume: '/Volumes/Raycast' },
-      { appName: 'Slack', installer: 'Slack-4.41.98-macOS.dmg', sizeMB: 218, mountedVolume: '/Volumes/Slack' },
-      { appName: 'Arc Browser', installer: 'Arc-1.71.0-universal.dmg', sizeMB: 312, mountedVolume: '/Volumes/Arc' }
+      { appName: 'Figma', installer: 'Figma-124.2-arm64.dmg', sizeMB: 184 },
+      { appName: 'Raycast', installer: 'Raycast_1.86_universal.dmg', sizeMB: 96 },
+      { appName: 'Slack', installer: 'Slack-4.41.98-macOS.dmg', sizeMB: 218 },
+      { appName: 'Arc Browser', installer: 'Arc-1.71.0-universal.dmg', sizeMB: 312 }
     ];
     let sampleAppCursor = 0;
 
@@ -1663,22 +1118,35 @@
       strayDesktop: 'Stray Desktop Files'
     };
 
-    function formatSize(mb) {
-      if (mb >= 1000) {
-        return (mb / 1000).toFixed(2) + ' GB';
-      }
-      return Math.round(mb) + ' MB';
-    }
+    function formatSize(mb) { return mb >= 1000 ? (mb / 1000).toFixed(2) + ' GB' : Math.round(mb) + ' MB'; }
+    function escapeHtml(str) { return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+    function applyThemeTokens() {
+      document.body.dataset.style = state.style;
+      document.body.dataset.mode = state.mode;
+      document.body.dataset.wallpaper = state.wallpaper;
+      document.documentElement.style.setProperty('--glass-intensity', String(state.glassIntensity));
+
+      const acc = accentPalettes.find(a => a.id === state.accent) || accentPalettes[0];
+      document.documentElement.style.setProperty('--accent', acc.hex);
+      document.documentElement.style.setProperty('--accent-rgb', acc.rgb);
+
+      const styleDef = styleDefinitions.find(s => s.id === state.style) || styleDefinitions[0];
+      document.getElementById('quickCycleStyleBtn').textContent = styleDef.shortLabel;
+      document.getElementById('footerThemeChip').textContent = styleDef.name;
+
+      document.querySelectorAll('[data-pick-style]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.pickStyle === state.style);
+      });
+
+      const modeBtn = document.getElementById('simModeBtn');
+      const supportsMode = state.style === 'liquidGlass' || state.style === 'frostedSonoma';
+      modeBtn.disabled = !supportsMode;
+      modeBtn.textContent = state.mode === 'dark' ? '☀️ Light Surface' : '🌗 Dark Surface';
     }
 
     function renderAll() {
+      applyThemeTokens();
       renderChrome();
       renderPopover();
       renderSettings();
@@ -1687,12 +1155,8 @@
 
     function renderChrome() {
       const badge = document.getElementById('menuBarBadge');
-      if (state.pendingDMGs.length > 0) {
-        badge.style.display = 'inline-block';
-        badge.textContent = String(state.pendingDMGs.length);
-      } else {
-        badge.style.display = 'none';
-      }
+      badge.style.display = state.pendingDMGs.length > 0 ? 'inline-block' : 'none';
+      badge.textContent = String(state.pendingDMGs.length);
 
       document.getElementById('menuBarBtn').classList.toggle('active', state.popoverOpen);
       document.getElementById('popoverAnchor').classList.toggle('hidden', !state.popoverOpen);
@@ -1716,14 +1180,11 @@
         runText.textContent = 'Run Cleanup Now';
       }
 
-      document.querySelectorAll('.settings-tab').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
-      });
+      document.querySelectorAll('.settings-tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === state.activeTab));
     }
 
     function renderDesktopFiles() {
-      const container = document.getElementById('desktopFiles');
-      container.innerHTML = state.desktopIcons.map(f => `
+      document.getElementById('desktopFiles').innerHTML = state.desktopIcons.map(f => `
         <div class="desktop-file-item">
           <div class="desktop-file-glyph">${f.icon}</div>
           <div class="desktop-file-name">${escapeHtml(f.name)}</div>
@@ -1736,21 +1197,9 @@
       let html = '';
 
       if (state.errorBanner) {
-        html += `
-          <div class="status-banner error">
-            <span>⚠️</span>
-            <span>${escapeHtml(state.errorBanner)}</span>
-            <button class="status-banner-close" onclick="dismissBanners()">✕</button>
-          </div>
-        `;
+        html += `<div class="status-banner error"><span>⚠️</span><span>${escapeHtml(state.errorBanner)}</span><button class="status-banner-close" onclick="dismissBanners()">✕</button></div>`;
       } else if (state.statusBanner) {
-        html += `
-          <div class="status-banner">
-            <span>ℹ️</span>
-            <span>${escapeHtml(state.statusBanner)}</span>
-            <button class="status-banner-close" onclick="dismissBanners()">✕</button>
-          </div>
-        `;
+        html += `<div class="status-banner"><span>ℹ️</span><span>${escapeHtml(state.statusBanner)}</span><button class="status-banner-close" onclick="dismissBanners()">✕</button></div>`;
       }
 
       if (state.pendingDMGs.length > 0) {
@@ -1788,14 +1237,14 @@
             <div class="section-title">Recent Activity</div>
             ${hasUndoable ? `<button class="btn-link" onclick="undoLastAction()">↩ Undo Last</button>` : ''}
           </div>
-          <div class="activity-list">
+          <div class="activity-list ${state.density === 'compact' ? 'compact' : ''}">
             ${state.activities.map(entry => `
               <div class="activity-row">
                 <div class="file-badge">${entry.icon}</div>
                 <div class="activity-meta">
                   <div class="activity-file">${escapeHtml(entry.file)}</div>
                   <div class="activity-sub">${escapeHtml(entry.rule)} • ${escapeHtml(entry.time)}</div>
-                  ${entry.detail ? `<div class="activity-detail">${escapeHtml(entry.detail)}</div>` : ''}
+                  ${state.density === 'comfortable' && entry.detail ? `<div class="activity-detail">${escapeHtml(entry.detail)}</div>` : ''}
                 </div>
                 ${entry.canUndo && !entry.undone
                   ? `<button class="btn btn-xs" onclick="undoActivity('${entry.id}')">Undo</button>`
@@ -1805,14 +1254,78 @@
           </div>
         </div>
       `;
-
       body.innerHTML = html;
     }
 
     function renderSettings() {
       const body = document.getElementById('settingsBody');
 
-      if (state.activeTab === 'folders') {
+      if (state.activeTab === 'appearance') {
+        body.innerHTML = `
+          <div>
+            <div class="form-section-title">Visual Style — Choose Your Look</div>
+            <div class="theme-grid">
+              ${styleDefinitions.map(def => `
+                <button class="theme-tile ${state.style === def.id ? 'selected' : ''}" onclick="setStyle('${def.id}')">
+                  <div class="theme-thumb" style="background:${def.thumbBg};">
+                    <div class="theme-mini-card" style="background:${def.miniBg}; border:${def.miniBorder}; backdrop-filter:blur(10px);">
+                      <div style="display:flex; align-items:center; justify-content:space-between;">
+                        <div style="display:flex; align-items:center; gap:5px;">
+                          <span style="width:7px; height:7px; border-radius:50%; background:var(--accent); display:inline-block;"></span>
+                          <span style="width:46px; height:5px; border-radius:3px; background:${def.miniInk}; opacity:0.7; display:inline-block;"></span>
+                        </div>
+                        <span style="width:16px; height:7px; border-radius:99px; background:var(--accent); display:inline-block;"></span>
+                      </div>
+                      <div style="height:10px; border-radius:4px; background:${def.miniInk}; opacity:0.12;"></div>
+                    </div>
+                  </div>
+                  <div class="theme-tile-header">
+                    <span class="theme-tile-name">${def.icon} ${def.name}</span>
+                    ${state.style === def.id ? '<span class="pill-badge pill-blue">Active</span>' : ''}
+                  </div>
+                  <div class="theme-tile-desc">${def.desc}</div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <div>
+            <div class="form-section-title">Accent Palette</div>
+            <div class="form-group">
+              <div class="swatch-row">
+                ${accentPalettes.map(p => `
+                  <button class="swatch-btn ${state.accent === p.id ? 'selected' : ''}" onclick="setAccent('${p.id}')">
+                    <span class="swatch-dot" style="background:${p.hex};">${state.accent === p.id ? '✓' : ''}</span>
+                    <span>${p.name}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="form-section-title">Glass Refraction &amp; Density</div>
+            <div class="form-group">
+              <div class="form-row-stack">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span style="font-size:13px; font-weight:600;">Liquid Glass Specular Intensity</span>
+                  <span style="font-size:13px; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums;">${Math.round(state.glassIntensity * 100)}%</span>
+                </div>
+                <input type="range" min="25" max="100" step="5" value="${Math.round(state.glassIntensity * 100)}"
+                  ${state.style !== 'liquidGlass' ? 'disabled' : ''}
+                  oninput="state.glassIntensity=Number(this.value)/100; renderAll();" />
+              </div>
+              <div class="form-row">
+                <div class="row-main"><div class="row-title">Activity Feed Density</div></div>
+                <div class="segmented">
+                  <button class="${state.density === 'comfortable' ? 'active' : ''}" onclick="state.density='comfortable'; renderAll();">Comfortable</button>
+                  <button class="${state.density === 'compact' ? 'active' : ''}" onclick="state.density='compact'; renderAll();">Compact</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.activeTab === 'folders') {
         body.innerHTML = `
           <div>
             <div class="form-section-title">Watched Folders &amp; Persistent Bookmarks</div>
@@ -1821,48 +1334,25 @@
                 <div class="form-row">
                   <div style="font-size:20px; width:26px; text-align:center;">${f.icon}</div>
                   <div class="row-main">
-                    <div class="row-title">
-                      <span>${escapeHtml(f.name)}</span>
-                      <span class="pill-badge ${f.bookmarked ? 'pill-green' : 'pill-orange'}">
-                        ${f.bookmarked ? 'Bookmarked' : 'Needs Access'}
-                      </span>
-                    </div>
+                    <div class="row-title"><span>${escapeHtml(f.name)}</span><span class="pill-badge ${f.bookmarked ? 'pill-green' : 'pill-orange'}">${f.bookmarked ? 'Bookmarked' : 'Needs Access'}</span></div>
                     <div class="mono-path">${escapeHtml(f.path)}</div>
                     <div class="row-sub">${escapeHtml(f.purpose)}</div>
                   </div>
-                  <button class="btn btn-sm" onclick="verifyFolder('${f.kind}')">
-                    ${f.bookmarked ? 'Re-verify…' : 'Grant Access…'}
-                  </button>
+                  <button class="btn btn-sm" onclick="verifyFolder('${f.kind}')">${f.bookmarked ? 'Re-verify…' : 'Grant Access…'}</button>
                 </div>
               `).join('')}
             </div>
-            <div class="form-footer-note" style="margin-top:6px;">
-              Grant folder access once via NSOpenPanel so AgentTidy persists Security-Scoped Bookmarks across reboots.
-            </div>
           </div>
-
           <div>
             <div class="form-section-title">System &amp; Startup</div>
             <div class="form-group">
               <div class="form-row">
-                <div class="row-main">
-                  <div class="row-title">Launch at Login</div>
-                  <div class="row-sub">Start AgentTidy automatically via SMAppService.mainApp when you sign in.</div>
-                </div>
-                <label class="mac-switch">
-                  <input type="checkbox" ${state.launchAtLogin ? 'checked' : ''} onchange="toggleLaunchAtLogin(this.checked)" />
-                  <span class="mac-switch-track"></span>
-                </label>
+                <div class="row-main"><div class="row-title">Launch at Login</div><div class="row-sub">Start AgentTidy automatically via SMAppService.mainApp when you sign in.</div></div>
+                <label class="mac-switch"><input type="checkbox" ${state.launchAtLogin ? 'checked' : ''} onchange="toggleLaunchAtLogin(this.checked)" /><span class="mac-switch-track"></span></label>
               </div>
               <div class="form-row">
-                <div class="row-main">
-                  <div class="row-title">Show Icon in Dock</div>
-                  <div class="row-sub">Keep disabled (LSUIElement) to run cleanly as a background menu bar utility.</div>
-                </div>
-                <label class="mac-switch">
-                  <input type="checkbox" ${state.showDockIcon ? 'checked' : ''} onchange="toggleDockIcon(this.checked)" />
-                  <span class="mac-switch-track"></span>
-                </label>
+                <div class="row-main"><div class="row-title">Show Icon in Dock</div><div class="row-sub">Keep disabled (LSUIElement) to run cleanly as a background menu bar utility.</div></div>
+                <label class="mac-switch"><input type="checkbox" ${state.showDockIcon ? 'checked' : ''} onchange="toggleDockIcon(this.checked)" /><span class="mac-switch-track"></span></label>
               </div>
             </div>
           </div>
@@ -1874,12 +1364,11 @@
               <div style="font-size:14px; font-weight:700;">Project &amp; File Sorting Rules</div>
               <div class="row-sub">Rules evaluate top-to-bottom after the 1.5s file watcher debounce window.</div>
             </div>
-            <div style="display:flex; gap:7px;">
+            <div style="display:flex; gap:7px; flex-shrink:0;">
               <button class="btn btn-sm" onclick="resetDefaultRules()">Reset Defaults</button>
               <button class="btn btn-primary btn-sm" onclick="openRuleModal(null)">+ Add Rule</button>
             </div>
           </div>
-
           <div class="form-group">
             ${state.rules.map((r, idx) => `
               <div class="form-row">
@@ -1896,10 +1385,10 @@
                   </div>
                 </div>
                 <div class="rule-controls">
-                  <button class="icon-mini-btn" onclick="moveRule(${idx}, -1)" title="Move Up" ${idx === 0 ? 'disabled' : ''}>↑</button>
-                  <button class="icon-mini-btn" onclick="moveRule(${idx}, 1)" title="Move Down" ${idx === state.rules.length - 1 ? 'disabled' : ''}>↓</button>
+                  <button class="icon-mini-btn" onclick="moveRule(${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                  <button class="icon-mini-btn" onclick="moveRule(${idx}, 1)" ${idx === state.rules.length - 1 ? 'disabled' : ''}>↓</button>
                   <button class="btn btn-xs" onclick="openRuleModal('${r.id}')">Edit</button>
-                  <button class="icon-mini-btn danger" onclick="deleteRule('${r.id}')" title="Delete">🗑</button>
+                  <button class="icon-mini-btn danger" onclick="deleteRule('${r.id}')">🗑</button>
                 </div>
               </div>
             `).join('')}
@@ -1911,19 +1400,11 @@
             <div class="form-section-title">Automatic Archiving</div>
             <div class="form-group">
               <div class="form-row">
-                <div class="row-main">
-                  <div class="row-title">Enable Monthly Screenshot Archiver</div>
-                  <div class="row-sub">Detects macOS screenshots on Desktop &amp; Downloads via kMDItemIsScreenCapture and filename patterns.</div>
-                </div>
-                <label class="mac-switch">
-                  <input type="checkbox" ${state.screenshotEnabled ? 'checked' : ''} onchange="state.screenshotEnabled=this.checked; renderSettings();" />
-                  <span class="mac-switch-track"></span>
-                </label>
+                <div class="row-main"><div class="row-title">Enable Monthly Screenshot Archiver</div><div class="row-sub">Detects macOS screenshots on Desktop &amp; Downloads via kMDItemIsScreenCapture and filename patterns.</div></div>
+                <label class="mac-switch"><input type="checkbox" ${state.screenshotEnabled ? 'checked' : ''} onchange="state.screenshotEnabled=this.checked; renderSettings();" /><span class="mac-switch-track"></span></label>
               </div>
               <div class="form-row">
-                <div class="row-main">
-                  <div class="row-title">Schedule Frequency</div>
-                </div>
+                <div class="row-main"><div class="row-title">Schedule Frequency</div></div>
                 <div class="segmented">
                   <button class="${state.screenshotSchedule === 'daily' ? 'active' : ''}" onclick="state.screenshotSchedule='daily'; renderSettings();">Daily</button>
                   <button class="${state.screenshotSchedule === 'weekly' ? 'active' : ''}" onclick="state.screenshotSchedule='weekly'; renderSettings();">Weekly</button>
@@ -1931,41 +1412,27 @@
               </div>
             </div>
           </div>
-
           <div>
             <div class="form-section-title">Age Threshold &amp; Destination</div>
             <div class="form-group">
               <div class="form-row-stack">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                   <span style="font-size:13px; font-weight:600;">Archive Screenshots Older Than</span>
-                  <span style="font-size:14px; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums;">
-                    ${state.screenshotAgeDays} day${state.screenshotAgeDays === 1 ? '' : 's'}
-                  </span>
+                  <span style="font-size:14px; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums;">${state.screenshotAgeDays} day${state.screenshotAgeDays === 1 ? '' : 's'}</span>
                 </div>
-                <input type="range" min="1" max="60" step="1" value="${state.screenshotAgeDays}"
-                  oninput="state.screenshotAgeDays=Number(this.value); renderSettings();" />
-                <div class="slider-ticks">
-                  <span>1 day</span><span>3 days</span><span>30 days</span><span>60 days</span>
-                </div>
+                <input type="range" min="1" max="60" step="1" value="${state.screenshotAgeDays}" oninput="state.screenshotAgeDays=Number(this.value); renderSettings();" />
+                <div class="slider-ticks"><span>1 day</span><span>3 days</span><span>30 days</span><span>60 days</span></div>
               </div>
               <div class="form-row">
-                <div class="row-main">
-                  <div class="row-title">Archive Folder</div>
-                  <div class="mono-path">${escapeHtml(state.screenshotArchivePath)}</div>
-                </div>
+                <div class="row-main"><div class="row-title">Archive Folder</div><div class="mono-path">${escapeHtml(state.screenshotArchivePath)}</div></div>
                 <button class="btn btn-sm" onclick="cycleArchivePath()">Choose Folder…</button>
               </div>
             </div>
           </div>
-
-          <div>
-            <div class="form-group">
-              <div class="form-row">
-                <button class="btn btn-primary" onclick="archiveScreenshotsNow()">📦 Archive Old Screenshots Now</button>
-                <span class="row-sub" style="text-align:right; flex:1;">
-                  ${state.screenshotArchiveResult ? escapeHtml(state.screenshotArchiveResult) : 'Compresses via /usr/bin/ditto, verifies zip, then moves originals to Trash.'}
-                </span>
-              </div>
+          <div class="form-group">
+            <div class="form-row">
+              <button class="btn btn-primary" onclick="archiveScreenshotsNow()">📦 Archive Old Screenshots Now</button>
+              <span class="row-sub" style="text-align:right; flex:1;">${state.screenshotArchiveResult ? escapeHtml(state.screenshotArchiveResult) : 'Compresses via /usr/bin/ditto, verifies zip, then moves originals to Trash.'}</span>
             </div>
           </div>
         `;
@@ -1975,50 +1442,28 @@
             <div class="form-section-title">Post-Install Installer Detection</div>
             <div class="form-group">
               <div class="form-row">
-                <div class="row-main">
-                  <div class="row-title">Detect Newly Installed Apps</div>
-                  <div class="row-sub">Monitors /Applications for newly added .app bundles and fuzzy-matches .dmg/.pkg files in Downloads.</div>
-                </div>
-                <label class="mac-switch">
-                  <input type="checkbox" ${state.dmgEnabled ? 'checked' : ''} onchange="state.dmgEnabled=this.checked; renderSettings();" />
-                  <span class="mac-switch-track"></span>
-                </label>
+                <div class="row-main"><div class="row-title">Detect Newly Installed Apps</div><div class="row-sub">Monitors /Applications for newly added .app bundles and fuzzy-matches .dmg/.pkg files in Downloads.</div></div>
+                <label class="mac-switch"><input type="checkbox" ${state.dmgEnabled ? 'checked' : ''} onchange="state.dmgEnabled=this.checked; renderSettings();" /><span class="mac-switch-track"></span></label>
               </div>
               <div class="form-row-stack">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                   <span style="font-size:13px; font-weight:600;">Minimum Installer Size Filter</span>
-                  <span style="font-size:14px; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums;">
-                    ${state.dmgMinSizeMB === 0 ? 'Any Size' : '> ' + state.dmgMinSizeMB + ' MB'}
-                  </span>
+                  <span style="font-size:14px; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums;">${state.dmgMinSizeMB === 0 ? 'Any Size' : '> ' + state.dmgMinSizeMB + ' MB'}</span>
                 </div>
-                <input type="range" min="0" max="500" step="5" value="${state.dmgMinSizeMB}"
-                  ${state.dmgEnabled ? '' : 'disabled'}
-                  oninput="state.dmgMinSizeMB=Number(this.value); renderSettings();" />
-                <div class="slider-ticks">
-                  <span>0 MB</span><span>20 MB (Default)</span><span>250 MB</span><span>500 MB</span>
-                </div>
+                <input type="range" min="0" max="500" step="5" value="${state.dmgMinSizeMB}" ${state.dmgEnabled ? '' : 'disabled'} oninput="state.dmgMinSizeMB=Number(this.value); renderSettings();" />
+                <div class="slider-ticks"><span>0 MB</span><span>20 MB (Default)</span><span>250 MB</span><span>500 MB</span></div>
               </div>
               <div class="form-row">
-                <div class="row-main">
-                  <div class="row-title">Auto-Eject Mounted Disk Images</div>
-                  <div class="row-sub">Automatically unmount /Volumes disk images before moving the backing .dmg to Trash.</div>
-                </div>
-                <label class="mac-switch">
-                  <input type="checkbox" ${state.dmgAutoEject ? 'checked' : ''} ${state.dmgEnabled ? '' : 'disabled'} onchange="state.dmgAutoEject=this.checked; renderSettings();" />
-                  <span class="mac-switch-track"></span>
-                </label>
+                <div class="row-main"><div class="row-title">Auto-Eject Mounted Disk Images</div><div class="row-sub">Automatically unmount /Volumes disk images before moving the backing .dmg to Trash.</div></div>
+                <label class="mac-switch"><input type="checkbox" ${state.dmgAutoEject ? 'checked' : ''} ${state.dmgEnabled ? '' : 'disabled'} onchange="state.dmgAutoEject=this.checked; renderSettings();" /><span class="mac-switch-track"></span></label>
               </div>
             </div>
           </div>
-
           <div>
             <div class="form-section-title">Actionable macOS Notifications</div>
             <div class="form-group">
               <div class="form-row">
-                <div class="row-main">
-                  <div class="row-title">Notification Permission</div>
-                  <div class="row-sub">Actionable "Move to Trash" / "Keep" UNUserNotificationCenter alerts are active.</div>
-                </div>
+                <div class="row-main"><div class="row-title">Notification Permission</div><div class="row-sub">Actionable "Move to Trash" / "Keep" UNUserNotificationCenter alerts are active.</div></div>
                 <div style="display:flex; align-items:center; gap:8px;">
                   <span class="pill-badge pill-green">✓ Authorized</span>
                   <button class="btn btn-sm" onclick="showNotificationForPending()">Test Banner</button>
@@ -2030,36 +1475,29 @@
       }
     }
 
-    // Actions
-    window.dismissBanners = function() {
-      state.statusBanner = null;
-      state.errorBanner = null;
-      renderPopover();
+    // Theme & Appearance Actions
+    window.setStyle = id => {
+      state.style = id;
+      if (id === 'midnightObsidian') state.wallpaper = 'eclipse';
+      else if (id === 'softCeramic') state.wallpaper = 'horizon';
+      else if (id === 'liquidGlass' && state.wallpaper === 'eclipse') state.wallpaper = 'aurora';
+      renderAll();
     };
+    window.setAccent = id => { state.accent = id; renderAll(); };
 
-    window.trashDMG = function(id) {
+    // Automation Actions
+    window.dismissBanners = () => { state.statusBanner = null; state.errorBanner = null; renderPopover(); };
+    window.trashDMG = id => {
       const idx = state.pendingDMGs.findIndex(d => d.id === id);
       if (idx === -1) return;
       const item = state.pendingDMGs.splice(idx, 1)[0];
       state.totalReclaimedMB += item.sizeMB;
-      const ejectNote = state.dmgAutoEject ? ' & ejected volume' : '';
-      state.activities.unshift({
-        id: 'act-' + Date.now(),
-        file: item.installer,
-        icon: '🗑️',
-        rule: `DMG Cleanup (${item.appName})`,
-        time: 'Just now',
-        detail: `Moved to Trash (${formatSize(item.sizeMB)})${ejectNote}`,
-        originalDir: '',
-        canUndo: false,
-        undone: false
-      });
+      state.activities.unshift({ id: 'act-' + Date.now(), file: item.installer, icon: '🗑️', rule: `DMG Cleanup (${item.appName})`, time: 'Just now', detail: `Moved to Trash (${formatSize(item.sizeMB)})${state.dmgAutoEject ? ' & ejected volume' : ''}`, originalDir: '', canUndo: false, undone: false });
       state.statusBanner = `Moved ${item.installer} to Trash (${formatSize(item.sizeMB)} reclaimed).`;
       removeNotification(id);
       renderAll();
     };
-
-    window.keepDMG = function(id) {
+    window.keepDMG = id => {
       const idx = state.pendingDMGs.findIndex(d => d.id === id);
       if (idx === -1) return;
       const item = state.pendingDMGs.splice(idx, 1)[0];
@@ -2067,70 +1505,22 @@
       removeNotification(id);
       renderAll();
     };
-
-    window.undoActivity = function(id) {
+    window.undoActivity = id => {
       const entry = state.activities.find(a => a.id === id);
       if (!entry || !entry.canUndo || entry.undone) return;
       entry.undone = true;
-      state.activities.unshift({
-        id: 'rev-' + Date.now(),
-        file: entry.file,
-        icon: '↩️',
-        rule: `Undo: ${entry.rule}`,
-        time: 'Just now',
-        detail: `Restored to ${entry.originalDir || '~/Downloads'}`,
-        originalDir: '',
-        canUndo: false,
-        undone: true
-      });
+      state.activities.unshift({ id: 'rev-' + Date.now(), file: entry.file, icon: '↩️', rule: `Undo: ${entry.rule}`, time: 'Just now', detail: `Restored to ${entry.originalDir || '~/Downloads'}`, originalDir: '', canUndo: false, undone: true });
       state.statusBanner = `Restored ${entry.file} to ${entry.originalDir || '~/Downloads'}.`;
       renderAll();
     };
-
-    window.undoLastAction = function() {
-      const latest = state.activities.find(a => a.canUndo && !a.undone);
-      if (latest) window.undoActivity(latest.id);
-    };
-
-    window.verifyFolder = function(kind) {
-      const f = state.folders.find(x => x.kind === kind);
-      if (!f) return;
-      f.bookmarked = true;
-      state.statusBanner = `Verified persistent bookmark for ${f.name} (${f.path}).`;
-      renderAll();
-    };
-
-    window.toggleLaunchAtLogin = function(val) {
-      state.launchAtLogin = val;
-      state.statusBanner = val ? 'Registered AgentTidy in Login Items (SMAppService).' : 'Removed AgentTidy from Login Items.';
-      renderAll();
-    };
-
-    window.toggleDockIcon = function(val) {
-      state.showDockIcon = val;
-      renderAll();
-    };
-
-    window.toggleRule = function(id, enabled) {
-      const r = state.rules.find(x => x.id === id);
-      if (r) r.enabled = enabled;
-      renderSettings();
-    };
-
-    window.moveRule = function(idx, delta) {
-      const target = idx + delta;
-      if (target < 0 || target >= state.rules.length) return;
-      const [moved] = state.rules.splice(idx, 1);
-      state.rules.splice(target, 0, moved);
-      renderSettings();
-    };
-
-    window.deleteRule = function(id) {
-      state.rules = state.rules.filter(r => r.id !== id);
-      renderSettings();
-    };
-
-    window.resetDefaultRules = function() {
+    window.undoLastAction = () => { const latest = state.activities.find(a => a.canUndo && !a.undone); if (latest) window.undoActivity(latest.id); };
+    window.verifyFolder = kind => { const f = state.folders.find(x => x.kind === kind); if (!f) return; f.bookmarked = true; state.statusBanner = `Verified persistent bookmark for ${f.name} (${f.path}).`; renderAll(); };
+    window.toggleLaunchAtLogin = val => { state.launchAtLogin = val; state.statusBanner = val ? 'Registered AgentTidy in Login Items (SMAppService).' : 'Removed AgentTidy from Login Items.'; renderAll(); };
+    window.toggleDockIcon = val => { state.showDockIcon = val; renderAll(); };
+    window.toggleRule = (id, enabled) => { const r = state.rules.find(x => x.id === id); if (r) r.enabled = enabled; renderSettings(); };
+    window.moveRule = (idx, delta) => { const t = idx + delta; if (t < 0 || t >= state.rules.length) return; const [m] = state.rules.splice(idx, 1); state.rules.splice(t, 0, m); renderSettings(); };
+    window.deleteRule = id => { state.rules = state.rules.filter(r => r.id !== id); renderSettings(); };
+    window.resetDefaultRules = () => {
       state.rules = [
         { id: 'r1', name: 'Project Keywords Router', enabled: true, matchType: 'keywords', pattern: 'Invoice, ClientA, Design', destination: '~/Documents/Projects/<ProjectName>', minAgeHours: 0 },
         { id: 'r2', name: 'Stray Desktop Cleanup (24h)', enabled: true, matchType: 'strayDesktop', pattern: '', destination: '~/Desktop/Desktop Archive/YYYY-MM/<Category>', minAgeHours: 24 },
@@ -2139,34 +1529,17 @@
       ];
       renderSettings();
     };
-
-    window.cycleArchivePath = function() {
-      const choices = [
-        '~/Pictures/Screenshots Archive',
-        '~/Documents/Archives/Screenshots',
-        '~/iCloud Drive/Screenshots Archive'
-      ];
-      const next = choices[(choices.indexOf(state.screenshotArchivePath) + 1) % choices.length];
-      state.screenshotArchivePath = next;
+    window.cycleArchivePath = () => {
+      const choices = ['~/Pictures/Screenshots Archive', '~/Documents/Archives/Screenshots', '~/iCloud Drive/Screenshots Archive'];
+      state.screenshotArchivePath = choices[(choices.indexOf(state.screenshotArchivePath) + 1) % choices.length];
       renderSettings();
     };
-
-    window.archiveScreenshotsNow = function() {
+    window.archiveScreenshotsNow = () => {
       const savedMB = 18;
       state.totalReclaimedMB += savedMB;
       state.screenshotArchiveResult = `Archived 6 screenshots into Screenshots-2026-12.zip • Saved ${savedMB} MB`;
       state.desktopIcons = state.desktopIcons.filter(i => !i.name.startsWith('Screenshot'));
-      state.activities.unshift({
-        id: 'arch-' + Date.now(),
-        file: 'Screenshots-2026-12.zip',
-        icon: '🗜️',
-        rule: 'Screenshot Archiver',
-        time: 'Just now',
-        detail: `Archived 6 screenshots • Saved ${savedMB} MB`,
-        originalDir: '',
-        canUndo: false,
-        undone: false
-      });
+      state.activities.unshift({ id: 'arch-' + Date.now(), file: 'Screenshots-2026-12.zip', icon: '🗜️', rule: 'Screenshot Archiver', time: 'Just now', detail: `Archived 6 screenshots • Saved ${savedMB} MB`, originalDir: '', canUndo: false, undone: false });
       state.statusBanner = `Archived 6 screenshots (saved ${savedMB} MB).`;
       renderAll();
     };
@@ -2179,20 +1552,10 @@
       el.id = 'notif-' + item.id;
       el.innerHTML = `
         <div class="notif-top">
-          <div class="notif-app-icon">
-            <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
-              <path fill-rule="evenodd" d="M2.75 4.25C1.784 4.25 1 5.034 1 6v7.25C1 14.216 1.784 15 2.75 15h10.5c.966 0 1.75-.784 1.75-1.75V9.5a.75.75 0 0 0-1.5 0v3.75a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25V6a.25.25 0 0 1 .25-.25h3.073c.166 0 .325.066.442.183l.884.884c.398.398.938.621 1.501.621h1.1a.75.75 0 0 0 0-1.5h-1.1a.625.625 0 0 1-.442-.183l-.884-.884A2.125 2.125 0 0 0 5.823 4.25H2.75Z"/>
-              <path d="M13.75 1.5c.22 0 .412.152.462.366l.35 1.506 1.506.35a.475.475 0 0 1 0 .925l-1.506.35-.35 1.506a.475.475 0 0 1-.925 0l-.35-1.506-1.506-.35a.475.475 0 0 1 0-.925l1.506-.35.35-1.506a.475.475 0 0 1 .463-.366Z"/>
-            </svg>
-          </div>
+          <div class="notif-app-icon"><svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path fill-rule="evenodd" d="M2.75 4.25C1.784 4.25 1 5.034 1 6v7.25C1 14.216 1.784 15 2.75 15h10.5c.966 0 1.75-.784 1.75-1.75V9.5a.75.75 0 0 0-1.5 0v3.75a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25V6a.25.25 0 0 1 .25-.25h3.073c.166 0 .325.066.442.183l.884.884c.398.398.938.621 1.501.621h1.1a.75.75 0 0 0 0-1.5h-1.1a.625.625 0 0 1-.442-.183l-.884-.884A2.125 2.125 0 0 0 5.823 4.25H2.75Z"/><path d="M13.75 1.5c.22 0 .412.152.462.366l.35 1.506 1.506.35a.475.475 0 0 1 0 .925l-1.506.35-.35 1.506a.475.475 0 0 1-.925 0l-.35-1.506-1.506-.35a.475.475 0 0 1 0-.925l1.506-.35.35-1.506a.475.475 0 0 1 .463-.366Z"/></svg></div>
           <div class="notif-content">
-            <div class="notif-header">
-              <span class="notif-title">AgentTidy — Installer Cleanup</span>
-              <span class="notif-time">now</span>
-            </div>
-            <div class="notif-body">
-              Installed ${escapeHtml(item.appName)}. Move ${escapeHtml(item.installer)} (${formatSize(item.sizeMB)}) to Trash?
-            </div>
+            <div class="notif-header"><span class="notif-title">AgentTidy — Installer Cleanup</span><span class="notif-time">now</span></div>
+            <div class="notif-body">Installed ${escapeHtml(item.appName)}. Move ${escapeHtml(item.installer)} (${formatSize(item.sizeMB)}) to Trash?</div>
           </div>
         </div>
         <div class="notif-actions">
@@ -2203,33 +1566,14 @@
       stack.prepend(el);
     }
 
-    function removeNotification(id) {
-      const el = document.getElementById('notif-' + id);
-      if (el) el.remove();
-    }
-
-    window.showNotificationForPending = function() {
-      if (state.pendingDMGs.length === 0) {
-        simulateAppInstall();
-        return;
-      }
-      showNotification(state.pendingDMGs[0]);
-    };
+    function removeNotification(id) { const el = document.getElementById('notif-' + id); if (el) el.remove(); }
+    window.showNotificationForPending = () => { if (state.pendingDMGs.length === 0) simulateAppInstall(); else showNotification(state.pendingDMGs[0]); };
 
     function simulateAppInstall() {
-      if (!state.dmgEnabled) {
-        state.statusBanner = 'DMG installer detection is disabled in Settings.';
-        renderPopover();
-        return;
-      }
-      const next = sampleApps[sampleAppCursor % sampleApps.length];
-      sampleAppCursor++;
+      if (!state.dmgEnabled) { state.statusBanner = 'DMG installer detection is disabled in Settings.'; renderPopover(); return; }
+      const next = sampleApps[sampleAppCursor++ % sampleApps.length];
       const item = { ...next, id: 'dmg-' + Date.now() };
-      if (item.sizeMB < state.dmgMinSizeMB) {
-        state.statusBanner = `Ignored ${item.installer} (${item.sizeMB} MB < ${state.dmgMinSizeMB} MB filter).`;
-        renderPopover();
-        return;
-      }
+      if (item.sizeMB < state.dmgMinSizeMB) { state.statusBanner = `Ignored ${item.installer} (${item.sizeMB} MB < ${state.dmgMinSizeMB} MB filter).`; renderPopover(); return; }
       state.pendingDMGs.unshift(item);
       state.popoverOpen = true;
       showNotification(item);
@@ -2237,44 +1581,20 @@
     }
 
     function simulateFileDrop() {
-      const drop = sampleDrops[sampleDropCursor % sampleDrops.length];
-      sampleDropCursor++;
-
-      if (!state.isActive) {
-        state.statusBanner = `Paused — ignored arriving file ${drop.name}.`;
-        renderPopover();
-        return;
-      }
-
-      if (drop.partial) {
-        state.statusBanner = `Ignored partial download ${drop.name} (.crdownload) until complete.`;
-        renderPopover();
-        return;
-      }
-
+      const drop = sampleDrops[sampleDropCursor++ % sampleDrops.length];
+      if (!state.isActive) { state.statusBanner = `Paused — ignored arriving file ${drop.name}.`; renderPopover(); return; }
+      if (drop.partial) { state.statusBanner = `Ignored partial download ${drop.name} (.crdownload) until complete.`; renderPopover(); return; }
       state.statusBanner = `Debouncing 1.5s for ${drop.name} in ~/Downloads…`;
       state.popoverOpen = true;
       renderAll();
-
       setTimeout(() => {
-        state.activities.unshift({
-          id: 'drop-' + Date.now(),
-          file: drop.name,
-          icon: drop.icon,
-          rule: 'Project Keywords Router',
-          time: 'Just now',
-          detail: `Moved to ~/Documents/Projects/${drop.keyword}`,
-          originalDir: '~/Downloads',
-          canUndo: true,
-          undone: false
-        });
+        state.activities.unshift({ id: 'drop-' + Date.now(), file: drop.name, icon: drop.icon, rule: 'Project Keywords Router', time: 'Just now', detail: `Moved to ~/Documents/Projects/${drop.keyword}`, originalDir: '~/Downloads', canUndo: true, undone: false });
         state.statusBanner = `Sorted ${drop.name} → ~/Documents/Projects/${drop.keyword}`;
         renderAll();
-      }, 900);
+      }, 800);
     }
 
-    // Rule Editor Modal
-    window.openRuleModal = function(ruleId) {
+    window.openRuleModal = ruleId => {
       state.editingRuleId = ruleId;
       const existing = state.rules.find(r => r.id === ruleId);
       document.getElementById('ruleModalTitle').textContent = existing ? 'Edit Sorting Rule' : 'Add Sorting Rule';
@@ -2286,10 +1606,7 @@
       document.getElementById('ruleModalBackdrop').classList.add('open');
     };
 
-    document.getElementById('cancelRuleModalBtn').addEventListener('click', () => {
-      document.getElementById('ruleModalBackdrop').classList.remove('open');
-    });
-
+    document.getElementById('cancelRuleModalBtn').addEventListener('click', () => document.getElementById('ruleModalBackdrop').classList.remove('open'));
     document.getElementById('saveRuleModalBtn').addEventListener('click', () => {
       const name = document.getElementById('ruleNameInput').value.trim();
       const matchType = document.getElementById('ruleMatchTypeInput').value;
@@ -2297,41 +1614,28 @@
       const destination = document.getElementById('ruleDestInput').value.trim();
       const minAgeHours = Math.max(0, Number(document.getElementById('ruleAgeInput').value) || 0);
       if (!name || !destination) return;
-
       if (state.editingRuleId) {
         const idx = state.rules.findIndex(r => r.id === state.editingRuleId);
-        if (idx !== -1) {
-          state.rules[idx] = { ...state.rules[idx], name, matchType, pattern, destination, minAgeHours };
-        }
+        if (idx !== -1) state.rules[idx] = { ...state.rules[idx], name, matchType, pattern, destination, minAgeHours };
       } else {
-        state.rules.push({
-          id: 'r-' + Date.now(),
-          name,
-          enabled: true,
-          matchType,
-          pattern,
-          destination,
-          minAgeHours
-        });
+        state.rules.push({ id: 'r-' + Date.now(), name, enabled: true, matchType, pattern, destination, minAgeHours });
       }
       document.getElementById('ruleModalBackdrop').classList.remove('open');
       renderSettings();
     });
 
-    // Wire Global Event Listeners
-    document.getElementById('menuBarBtn').addEventListener('click', () => {
-      state.popoverOpen = !state.popoverOpen;
-      renderChrome();
+    // Global Listeners
+    document.getElementById('menuBarBtn').addEventListener('click', () => { state.popoverOpen = !state.popoverOpen; renderChrome(); });
+    document.getElementById('quickCycleStyleBtn').addEventListener('click', () => {
+      const idx = styleDefinitions.findIndex(s => s.id === state.style);
+      const next = styleDefinitions[(idx + 1) % styleDefinitions.length];
+      window.setStyle(next.id);
     });
-
     document.getElementById('activeToggle').addEventListener('change', e => {
       state.isActive = e.target.checked;
-      state.statusBanner = state.isActive
-        ? 'Background file watchers resumed (Downloads, Desktop, Applications).'
-        : 'Monitoring paused. Automatic sorting is suspended.';
+      state.statusBanner = state.isActive ? 'Background file watchers resumed (Downloads, Desktop, Applications).' : 'Monitoring paused. Automatic sorting is suspended.';
       renderAll();
     });
-
     document.getElementById('runCleanupBtn').addEventListener('click', () => {
       if (state.isRunningCleanup) return;
       state.isRunningCleanup = true;
@@ -2339,64 +1643,29 @@
       setTimeout(() => {
         state.isRunningCleanup = false;
         state.totalReclaimedMB += 24;
-        state.activities.unshift({
-          id: 'sweep-' + Date.now(),
-          file: 'Draft_Notes.pdf',
-          icon: '📄',
-          rule: 'Stray Desktop Cleanup (24h)',
-          time: 'Just now',
-          detail: 'Moved to ~/Desktop/Desktop Archive/2026-12/Documents',
-          originalDir: '~/Desktop',
-          canUndo: true,
-          undone: false
-        });
+        state.activities.unshift({ id: 'sweep-' + Date.now(), file: 'Draft_Notes.pdf', icon: '📄', rule: 'Stray Desktop Cleanup (24h)', time: 'Just now', detail: 'Moved to ~/Desktop/Desktop Archive/2026-12/Documents', originalDir: '~/Desktop', canUndo: true, undone: false });
         state.desktopIcons = state.desktopIcons.filter(i => i.name !== 'Draft_Notes.pdf');
         state.statusBanner = 'Cleanup complete: sorted 1 file, verified monthly screenshot archive.';
         renderAll();
-      }, 650);
+      }, 600);
     });
+    document.getElementById('openSettingsBtn').addEventListener('click', () => { state.settingsOpen = true; renderAll(); });
+    document.getElementById('closeSettingsBtn').addEventListener('click', () => { state.settingsOpen = false; renderChrome(); });
+    document.getElementById('quitBtn').addEventListener('click', () => { state.popoverOpen = false; state.settingsOpen = false; renderChrome(); });
+    document.querySelectorAll('.settings-tab').forEach(btn => btn.addEventListener('click', () => { state.activeTab = btn.dataset.tab; renderAll(); }));
+    document.querySelectorAll('[data-pick-style]').forEach(btn => btn.addEventListener('click', () => window.setStyle(btn.dataset.pickStyle)));
 
-    document.getElementById('openSettingsBtn').addEventListener('click', () => {
-      state.settingsOpen = true;
+    document.getElementById('simModeBtn').addEventListener('click', () => {
+      state.mode = state.mode === 'dark' ? 'light' : 'dark';
       renderAll();
     });
-
-    document.getElementById('closeSettingsBtn').addEventListener('click', () => {
-      state.settingsOpen = false;
-      renderChrome();
+    document.getElementById('simWallpaperBtn').addEventListener('click', () => {
+      state.wallpaper = wallpapers[(wallpapers.indexOf(state.wallpaper) + 1) % wallpapers.length];
+      renderAll();
     });
-
-    document.getElementById('quitBtn').addEventListener('click', () => {
-      state.popoverOpen = false;
-      state.settingsOpen = false;
-      renderChrome();
-    });
-
-    document.querySelectorAll('.settings-tab').forEach(btn => {
-      btn.addEventListener('click', () => {
-        state.activeTab = btn.dataset.tab;
-        renderAll();
-      });
-    });
-
     document.getElementById('simInstallBtn').addEventListener('click', simulateAppInstall);
     document.getElementById('simDropBtn').addEventListener('click', simulateFileDrop);
-    document.getElementById('simNotifBtn').addEventListener('click', () => window.showNotificationForPending());
-    document.getElementById('simThemeBtn').addEventListener('click', () => {
-      document.body.classList.toggle('dark');
-      const isDark = document.body.classList.contains('dark');
-      document.getElementById('simThemeBtn').textContent = isDark ? '☀️ Light Mode' : '🌗 Dark Mode';
-    });
-    document.getElementById('simToggleSettingsBtn').addEventListener('click', () => {
-      state.settingsOpen = !state.settingsOpen;
-      renderAll();
-    });
 
-    // Apply URL Params for Themes / Screenshot Modes
-    if (params.get('theme') === 'dark') {
-      document.body.classList.add('dark');
-      document.getElementById('simThemeBtn').textContent = '☀️ Light Mode';
-    }
     if (params.get('clean') === '1') {
       document.body.classList.add('clean-mode');
     }

@@ -1,33 +1,42 @@
 # AgentTidy (`TidyMac.app`)
 
-**AgentTidy** is a lightweight, native macOS 14.0+ (Sonoma and later) menu bar utility built with **Swift 5.10+ and SwiftUI** that keeps `~/Downloads`, `~/Desktop`, and `/Applications` clean automatically.
+**AgentTidy** is a lightweight, native macOS 14.0+ (Sonoma and later) menu bar utility built with **Swift 5.10+ and SwiftUI** that keeps `~/Downloads`, `~/Desktop`, and `/Applications` clean automatically — now featuring selectable **Apple Liquid Glass**, **Frosted Sonoma**, **Midnight Obsidian**, and **Soft Ceramic** themes.
 
-## Interactive Preview
+## Interactive Design Studio & Preview
 
-Open [docs/index.html](docs/index.html) locally in any browser to explore an interactive macOS Sonoma preview of the Menu Bar popover, actionable DMG cleanup notifications, Undo History, Light/Dark modes, and all four Settings tabs.
+Open [docs/index.html](docs/index.html) locally in any browser to test every visual style (**Liquid Glass**, **Frosted Sonoma**, **Midnight Obsidian**, **Soft Ceramic**), 5 accent palettes, glass refraction intensity, wallpapers, the Menu Bar popover, Undo History, actionable macOS `.dmg` notifications, and all 5 Settings tabs.
 
-## Screenshots
+## Visual Styles — Let the User Choose
 
-### Menu Bar Popover & Actionable DMG Notification
-![AgentTidy Menu Bar Popover and macOS Installer Cleanup Notification](docs/screenshots/menubar-popover.png)
+### Apple Liquid Glass (Light)
+![AgentTidy Apple Liquid Glass Light Theme](docs/screenshots/liquid-glass-overview.png)
 
-### Dark Mode Overview (Menu Bar Popover & Sorting Rules)
-![AgentTidy Dark Mode Overview](docs/screenshots/dark-mode-overview.png)
+### Apple Liquid Glass (Dark + Iris Purple)
+![AgentTidy Apple Liquid Glass Dark Theme](docs/screenshots/liquid-glass-dark.png)
 
-### Settings Window
+### Curated Alternate Themes
 
-| Folders & Access (`NSOpenPanel` Bookmarks + Login Item) | Project & File Sorting Rules |
+| Midnight Obsidian (OLED Pro Dark + Mint Teal) | Soft Ceramic (Warm Daylight + Sunset Coral) |
 | :---: | :---: |
-| ![Folders and Access Settings](docs/screenshots/settings-folders.png) | ![Sorting Rules Settings](docs/screenshots/settings-rules.png) |
+| ![Midnight Obsidian Theme](docs/screenshots/midnight-obsidian.png) | ![Soft Ceramic Theme](docs/screenshots/soft-ceramic.png) |
 
-| Monthly Screenshot Archiver (`/usr/bin/ditto`) | Smart Post-Install DMG Cleanup |
+### Menu Bar Popover & Settings Views
+
+| Liquid Glass Menu Bar Popover & Actionable DMG Alert | Folders & Persistent Bookmarks (Frosted Sonoma) |
 | :---: | :---: |
-| ![Screenshot Archiver Settings](docs/screenshots/settings-screenshots.png) | ![DMG Cleanup Settings](docs/screenshots/settings-dmg.png) |
+| ![Menu Bar Popover and DMG Notification](docs/screenshots/menubar-popover.png) | ![Folders and Access Settings](docs/screenshots/settings-folders.png) |
+
+| Project & File Sorting Rules | Monthly Screenshot Archiver |
+| :---: | :---: |
+| ![Sorting Rules Settings](docs/screenshots/settings-rules.png) | ![Screenshot Archiver Settings](docs/screenshots/settings-screenshots.png) |
 
 ---
 
 ## Key Features
 
+- **Selectable Visual Themes & Appearance Studio:**
+  - Switch live between **Liquid Glass** (refractive `.ultraThinMaterial` with specular top-left rim highlights and adjustable intensity), **Frosted Sonoma**, **Midnight Obsidian**, and **Soft Ceramic** directly from the popover header or **Settings → Appearance**.
+  - Choose from 5 curated accent palettes (**Ocean Blue**, **Iris Purple**, **Mint Teal**, **Sunset Coral**, **Graphite**) and **Comfortable / Compact** feed density.
 - **Menu Bar Utility (`MenuBarExtra` `.window` style, `LSUIElement = YES`):**
   - Runs unobtrusively in the background with optional Dock icon visibility toggle and **Launch at Login** via `SMAppService.mainApp`.
   - Compact `360 × 480` popover with Active/Paused toggle, total space reclaimed counter, quick **Run Cleanup Now**, highlighted pending `.dmg` installer cleanup cards, scrollable recent activity feed with inline **Undo**, and **Settings...** (`SettingsLink`).

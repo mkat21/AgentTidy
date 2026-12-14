@@ -1,14 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// Primary 360×480 Menu Bar popover with Header, Pending DMG Cleanup Cards, Recent Activity Feed, and Footer.
+/// Primary 360×480 Menu Bar popover with selectable Apple Liquid Glass & curated macOS themes,
+/// Header, Pending DMG Cleanup Cards, Recent Activity Feed, and Footer.
 struct MenuBarPopoverView: View {
     @EnvironmentObject private var appState: AppState
 
     var body: some View {
         VStack(spacing: 0) {
             headerSection
-            Divider()
+            Divider().opacity(0.55)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
@@ -31,10 +32,14 @@ struct MenuBarPopoverView: View {
                 .padding(12)
             }
 
-            Divider()
+            Divider().opacity(0.55)
             footerSection
         }
-        .background(.regularMaterial)
+        .agentTidyBackdrop(
+            theme: appState.appearanceTheme,
+            accent: appState.accentPalette,
+            glassIntensity: appState.glassIntensity
+        )
     }
 
     // MARK: - Header
@@ -42,10 +47,25 @@ struct MenuBarPopoverView: View {
     private var headerSection: some View {
         VStack(spacing: 10) {
             HStack(alignment: .center) {
-                HStack(spacing: 8) {
-                    Image(systemName: "sparkles.rectangle.stack.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(appState.isActive ? Color.accentColor : Color.secondary)
+                HStack(spacing: 9) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(appState.isActive ? appState.accentPalette.color.opacity(0.18) : Color.primary.opacity(0.06))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(
+                                        appState.appearanceTheme == .liquidGlass
+                                            ? Color.white.opacity(0.45)
+                                            : appState.accentPalette.color.opacity(0.22),
+                                        lineWidth: 0.75
+                                    )
+                            )
+                            .frame(width: 30, height: 30)
+
+                        Image(systemName: "sparkles.rectangle.stack.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(appState.isActive ? appState.accentPalette.color : Color.secondary)
+                    }
 
                     VStack(alignment: .leading, spacing: 1) {
                         Text("AgentTidy")
@@ -62,6 +82,51 @@ struct MenuBarPopoverView: View {
                 }
 
                 Spacer()
+
+                // Quick inline theme switcher menu so the user can change styles anytime.
+                Menu {
+                    Section("Visual Style") {
+                        ForEach(AppearanceTheme.allCases) { theme in
+                            Button {
+                                withAnimation(.spring(duration: 0.22)) {
+                                    appState.appearanceTheme = theme
+                                }
+                            } label: {
+                                if appState.appearanceTheme == theme {
+                                    Label(theme.displayName, systemImage: "checkmark")
+                                } else {
+                                    Label(theme.displayName, systemImage: theme.iconName)
+                                }
+                            }
+                        }
+                    }
+                    Section("Accent") {
+                        ForEach(AccentPalette.allCases) { palette in
+                            Button {
+                                appState.accentPalette = palette
+                            } label: {
+                                if appState.accentPalette == palette {
+                                    Label(palette.displayName, systemImage: "checkmark")
+                                } else {
+                                    Text(palette.displayName)
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: appState.appearanceTheme.iconName)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                        .background(
+                            Circle()
+                                .fill(Color.primary.opacity(0.06))
+                        )
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("Switch visual style (\(appState.appearanceTheme.displayName))")
 
                 Toggle("", isOn: $appState.isActive)
                     .toggleStyle(.switch)
@@ -80,11 +145,13 @@ struct MenuBarPopoverView: View {
                         .monospacedDigit()
                 }
                 .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.vertical, 7)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.primary.opacity(0.05))
+                .agentTidyCard(
+                    theme: appState.appearanceTheme,
+                    accent: appState.accentPalette,
+                    isHighlighted: false,
+                    cornerRadius: 9
                 )
 
                 Button {
@@ -120,14 +187,14 @@ struct MenuBarPopoverView: View {
             HStack {
                 Label("Pending Installer Cleanup", systemImage: "externaldrive.badge.minus")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(appState.accentPalette.color)
                 Spacer()
                 Text("\(appState.pendingDMGCleanups.count)")
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.15)))
-                    .foregroundStyle(Color.accentColor)
+                    .background(Capsule().fill(appState.accentPalette.color.opacity(0.15)))
+                    .foregroundStyle(appState.accentPalette.color)
             }
 
             ForEach(appState.pendingDMGCleanups) { cleanup in
@@ -173,13 +240,11 @@ struct MenuBarPopoverView: View {
                     }
                 }
                 .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.08))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 1)
-                        )
+                .agentTidyCard(
+                    theme: appState.appearanceTheme,
+                    accent: appState.accentPalette,
+                    isHighlighted: true,
+                    cornerRadius: 11
                 )
             }
         }
@@ -222,14 +287,21 @@ struct MenuBarPopoverView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 36)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(Color.primary.opacity(0.03))
+                .agentTidyCard(
+                    theme: appState.appearanceTheme,
+                    accent: appState.accentPalette,
+                    isHighlighted: false,
+                    cornerRadius: 10
                 )
             } else {
-                LazyVStack(spacing: 6) {
+                LazyVStack(spacing: appState.layoutDensity == .compact ? 4 : 6) {
                     ForEach(appState.undoStore.entries.prefix(50)) { entry in
-                        ActivityRowView(entry: entry) {
+                        ActivityRowView(
+                            entry: entry,
+                            theme: appState.appearanceTheme,
+                            accent: appState.accentPalette,
+                            density: appState.layoutDensity
+                        ) {
                             appState.undoEntry(entry)
                         }
                     }
@@ -243,7 +315,7 @@ struct MenuBarPopoverView: View {
     private func bannerView(text: String, isError: Bool, onDismiss: @escaping () -> Void) -> some View {
         HStack(spacing: 6) {
             Image(systemName: isError ? "exclamationmark.triangle.fill" : "info.circle.fill")
-                .foregroundStyle(isError ? Color.red : Color.accentColor)
+                .foregroundStyle(isError ? Color.red : appState.accentPalette.color)
                 .font(.caption)
             Text(text)
                 .font(.caption)
@@ -260,7 +332,7 @@ struct MenuBarPopoverView: View {
         .padding(.vertical, 7)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill((isError ? Color.red : Color.accentColor).opacity(0.10))
+                .fill((isError ? Color.red : appState.accentPalette.color).opacity(0.12))
         )
     }
 
@@ -281,6 +353,12 @@ struct MenuBarPopoverView: View {
 
             Spacer()
 
+            Text(appState.appearanceTheme.displayName)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+
+            Spacer()
+
             Button {
                 NSApplication.shared.terminate(nil)
             } label: {
@@ -298,6 +376,9 @@ struct MenuBarPopoverView: View {
 
 private struct ActivityRowView: View {
     let entry: ActivityEntry
+    let theme: AppearanceTheme
+    let accent: AccentPalette
+    let density: LayoutDensity
     let onUndo: () -> Void
 
     var body: some View {
@@ -321,7 +402,7 @@ private struct ActivityRowView: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
 
-                if let detail = entry.detail, !detail.isEmpty {
+                if density == .comfortable, let detail = entry.detail, !detail.isEmpty {
                     Text(detail)
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
@@ -345,10 +426,12 @@ private struct ActivityRowView: View {
             }
         }
         .padding(.horizontal, 9)
-        .padding(.vertical, 7)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.primary.opacity(0.035))
+        .padding(.vertical, density.rowVerticalPadding)
+        .agentTidyCard(
+            theme: theme,
+            accent: accent,
+            isHighlighted: false,
+            cornerRadius: 9
         )
     }
 

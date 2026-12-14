@@ -101,6 +101,36 @@ final class AppState: ObservableObject {
         }
     }
 
+    // MARK: - Appearance & Style Settings
+    @Published var appearanceTheme: AppearanceTheme {
+        didSet {
+            userDefaults.set(appearanceTheme.rawValue, forKey: Keys.appearanceTheme)
+        }
+    }
+
+    @Published var accentPalette: AccentPalette {
+        didSet {
+            userDefaults.set(accentPalette.rawValue, forKey: Keys.accentPalette)
+        }
+    }
+
+    @Published var glassIntensity: Double {
+        didSet {
+            let clamped = min(1.0, max(0.25, glassIntensity))
+            if clamped != glassIntensity {
+                glassIntensity = clamped
+                return
+            }
+            userDefaults.set(glassIntensity, forKey: Keys.glassIntensity)
+        }
+    }
+
+    @Published var layoutDensity: LayoutDensity {
+        didSet {
+            userDefaults.set(layoutDensity.rawValue, forKey: Keys.layoutDensity)
+        }
+    }
+
     private let userDefaults: UserDefaults
 
     private enum Keys {
@@ -115,6 +145,10 @@ final class AppState: ObservableObject {
         static let dmgDetectionEnabled = "AgentTidy.dmgDetectionEnabled"
         static let dmgMinFileSizeMB = "AgentTidy.dmgMinFileSizeMB"
         static let dmgAutoEjectMountedImages = "AgentTidy.dmgAutoEjectMountedImages"
+        static let appearanceTheme = "AgentTidy.appearanceTheme"
+        static let accentPalette = "AgentTidy.accentPalette"
+        static let glassIntensity = "AgentTidy.glassIntensity"
+        static let layoutDensity = "AgentTidy.layoutDensity"
     }
 
     init(userDefaults: UserDefaults = .standard) {
@@ -147,6 +181,26 @@ final class AppState: ObservableObject {
         self.dmgDetectionEnabled = userDefaults.object(forKey: Keys.dmgDetectionEnabled) as? Bool ?? true
         self.dmgMinFileSizeMB = userDefaults.object(forKey: Keys.dmgMinFileSizeMB) as? Int ?? 20
         self.dmgAutoEjectMountedImages = userDefaults.object(forKey: Keys.dmgAutoEjectMountedImages) as? Bool ?? true
+
+        if let rawTheme = userDefaults.string(forKey: Keys.appearanceTheme),
+           let theme = AppearanceTheme(rawValue: rawTheme) {
+            self.appearanceTheme = theme
+        } else {
+            self.appearanceTheme = .liquidGlass
+        }
+        if let rawAccent = userDefaults.string(forKey: Keys.accentPalette),
+           let accent = AccentPalette(rawValue: rawAccent) {
+            self.accentPalette = accent
+        } else {
+            self.accentPalette = .oceanBlue
+        }
+        self.glassIntensity = userDefaults.object(forKey: Keys.glassIntensity) as? Double ?? 0.85
+        if let rawDensity = userDefaults.string(forKey: Keys.layoutDensity),
+           let density = LayoutDensity(rawValue: rawDensity) {
+            self.layoutDensity = density
+        } else {
+            self.layoutDensity = .comfortable
+        }
 
         // Forward nested ObservableObject changes so views stay reactive.
         undoStore.objectWillChange

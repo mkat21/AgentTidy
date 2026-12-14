@@ -172,4 +172,30 @@ final class AgentTidyTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: expectedZip.path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: shot.path))
     }
+
+    // MARK: - Appearance Theme Persistence
+
+    @MainActor
+    func testAppearanceThemePersistence() {
+        let suiteName = "com.agenttidy.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let state = AppState(userDefaults: defaults)
+        XCTAssertEqual(state.appearanceTheme, .liquidGlass)
+        XCTAssertEqual(state.accentPalette, .oceanBlue)
+
+        state.appearanceTheme = .midnightObsidian
+        state.accentPalette = .irisPurple
+        state.glassIntensity = 1.5
+        state.layoutDensity = .compact
+
+        XCTAssertEqual(state.glassIntensity, 1.0, accuracy: 0.001)
+
+        let reloaded = AppState(userDefaults: defaults)
+        XCTAssertEqual(reloaded.appearanceTheme, .midnightObsidian)
+        XCTAssertEqual(reloaded.accentPalette, .irisPurple)
+        XCTAssertEqual(reloaded.glassIntensity, 1.0, accuracy: 0.001)
+        XCTAssertEqual(reloaded.layoutDensity, .compact)
+    }
 }

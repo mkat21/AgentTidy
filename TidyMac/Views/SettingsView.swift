@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Multi-tab Settings window configuring Watched Folders, Sorting Rules, Screenshot Archiver, and DMG Cleanup.
+/// Multi-tab Settings window configuring Watched Folders, Sorting Rules, Screenshot Archiver,
+/// DMG Cleanup, and Visual Appearance themes.
 struct SettingsView: View {
     @EnvironmentObject private var appState: AppState
 
@@ -25,9 +26,16 @@ struct SettingsView: View {
                 .tabItem {
                     Label("DMG Cleanup", systemImage: "externaldrive.badge.minus")
                 }
+
+            AppearanceSettingsView()
+                .tabItem {
+                    Label("Appearance", systemImage: "sparkles.rectangle.stack")
+                }
         }
         .environmentObject(appState)
-        .frame(width: 620, height: 470)
+        .tint(appState.accentPalette.color)
+        .preferredColorScheme(appState.appearanceTheme.preferredColorScheme)
+        .frame(width: 640, height: 500)
         .padding(.top, 6)
     }
 }
