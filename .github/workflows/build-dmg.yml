@@ -3,6 +3,9 @@ name: Build & Package TidyMac.dmg
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
   workflow_dispatch:
 
 jobs:

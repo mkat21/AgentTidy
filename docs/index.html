@@ -1,0 +1,2411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentTidy — Interactive macOS Menu Bar Preview</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg-wallpaper:
+        radial-gradient(circle at 18% 22%, rgba(92, 168, 255, 0.55) 0%, transparent 45%),
+        radial-gradient(circle at 82% 28%, rgba(164, 118, 255, 0.45) 0%, transparent 46%),
+        radial-gradient(circle at 52% 85%, rgba(255, 168, 122, 0.42) 0%, transparent 50%),
+        linear-gradient(145deg, #dce9fb 0%, #c8d8f5 38%, #d7d0f2 72%, #e8d9ee 100%);
+      --menubar-bg: rgba(248, 250, 255, 0.72);
+      --menubar-text: #14171f;
+      --menubar-border: rgba(0, 0, 0, 0.08);
+      --glass-bg: rgba(249, 250, 253, 0.88);
+      --glass-solid: #f6f7fb;
+      --card-bg: rgba(255, 255, 255, 0.78);
+      --card-subtle: rgba(15, 23, 42, 0.045);
+      --card-border: rgba(15, 23, 42, 0.10);
+      --divider: rgba(15, 23, 42, 0.10);
+      --text-primary: #111827;
+      --text-secondary: #525d72;
+      --text-tertiary: #7b859a;
+      --accent: #007aff;
+      --accent-soft: rgba(0, 122, 255, 0.11);
+      --accent-border: rgba(0, 122, 255, 0.30);
+      --danger: #e53935;
+      --danger-soft: rgba(229, 57, 53, 0.12);
+      --success: #22a055;
+      --success-soft: rgba(34, 160, 85, 0.14);
+      --warning: #d97706;
+      --warning-soft: rgba(217, 119, 6, 0.14);
+      --shadow-window: 0 24px 64px rgba(15, 23, 42, 0.24), 0 2px 10px rgba(15, 23, 42, 0.10), inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+      --shadow-popover: 0 22px 54px rgba(15, 23, 42, 0.26), 0 2px 8px rgba(15, 23, 42, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.72);
+      --input-bg: #ffffff;
+      --btn-bg: rgba(255, 255, 255, 0.92);
+      --btn-hover: #ffffff;
+      --dock-bg: rgba(248, 250, 255, 0.56);
+    }
+
+    body.dark {
+      --bg-wallpaper:
+        radial-gradient(circle at 20% 20%, rgba(36, 108, 235, 0.45) 0%, transparent 45%),
+        radial-gradient(circle at 80% 30%, rgba(124, 68, 218, 0.40) 0%, transparent 46%),
+        radial-gradient(circle at 50% 88%, rgba(28, 154, 184, 0.32) 0%, transparent 48%),
+        linear-gradient(155deg, #0b1120 0%, #11192f 42%, #171530 76%, #0f172a 100%);
+      --menubar-bg: rgba(24, 27, 36, 0.72);
+      --menubar-text: #f3f5f9;
+      --menubar-border: rgba(255, 255, 255, 0.10);
+      --glass-bg: rgba(32, 35, 44, 0.88);
+      --glass-solid: #232630;
+      --card-bg: rgba(46, 50, 62, 0.76);
+      --card-subtle: rgba(255, 255, 255, 0.06);
+      --card-border: rgba(255, 255, 255, 0.11);
+      --divider: rgba(255, 255, 255, 0.11);
+      --text-primary: #f3f5fa;
+      --text-secondary: #a8b1c4;
+      --text-tertiary: #7d879b;
+      --accent: #0a84ff;
+      --accent-soft: rgba(10, 132, 255, 0.17);
+      --accent-border: rgba(10, 132, 255, 0.40);
+      --danger: #ff453a;
+      --danger-soft: rgba(255, 69, 58, 0.16);
+      --success: #30d158;
+      --success-soft: rgba(48, 209, 88, 0.16);
+      --warning: #ff9f0a;
+      --warning-soft: rgba(255, 159, 10, 0.16);
+      --shadow-window: 0 28px 72px rgba(0, 0, 0, 0.58), 0 4px 14px rgba(0, 0, 0, 0.34), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+      --shadow-popover: 0 24px 60px rgba(0, 0, 0, 0.62), 0 2px 10px rgba(0, 0, 0, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+      --input-bg: rgba(20, 22, 29, 0.85);
+      --btn-bg: rgba(255, 255, 255, 0.10);
+      --btn-hover: rgba(255, 255, 255, 0.16);
+      --dock-bg: rgba(30, 34, 46, 0.56);
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+      color: var(--text-primary);
+      background: var(--bg-wallpaper);
+      background-attachment: fixed;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    /* macOS Menu Bar */
+    .macos-menubar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--menubar-bg);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border-bottom: 1px solid var(--menubar-border);
+      color: var(--menubar-text);
+      font-size: 13px;
+      z-index: 900;
+    }
+
+    .menubar-left, .menubar-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .menubar-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .menubar-app-bold {
+      font-weight: 700;
+    }
+
+    .menubar-status-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 22px;
+      padding: 0 8px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--menubar-text);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      transition: background 0.14s ease;
+    }
+
+    .menubar-status-btn:hover,
+    .menubar-status-btn.active {
+      background: rgba(127, 127, 127, 0.22);
+    }
+
+    .menubar-status-btn svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+
+    .menubar-badge {
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      background: var(--accent);
+      color: #fff;
+      padding: 0 5px;
+      border-radius: 99px;
+      line-height: 15px;
+      min-width: 15px;
+      text-align: center;
+    }
+
+    /* Desktop Stage */
+    .desktop-stage {
+      position: relative;
+      min-height: 100vh;
+      padding: 46px 24px 96px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Decorative Desktop Files (reactive!) */
+    .desktop-files {
+      position: fixed;
+      top: 46px;
+      left: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .desktop-file-item {
+      width: 82px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      text-align: center;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .desktop-file-item.vanish {
+      opacity: 0;
+      transform: translateX(40px) scale(0.8);
+    }
+
+    .desktop-file-glyph {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      background: rgba(255, 255, 255, 0.72);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+    }
+
+    body.dark .desktop-file-glyph {
+      background: rgba(45, 50, 64, 0.76);
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+
+    .desktop-file-name {
+      font-size: 11px;
+      line-height: 1.25;
+      font-weight: 500;
+      color: var(--menubar-text);
+      background: rgba(255, 255, 255, 0.5);
+      padding: 1px 5px;
+      border-radius: 4px;
+      max-width: 82px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    body.dark .desktop-file-name {
+      background: rgba(15, 20, 32, 0.55);
+      color: #eef2ff;
+    }
+
+    /* Native macOS Notification Banner */
+    .macos-notification-stack {
+      position: fixed;
+      top: 40px;
+      right: 16px;
+      width: 344px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      z-index: 950;
+      pointer-events: none;
+    }
+
+    .macos-notification {
+      pointer-events: auto;
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border-radius: 14px;
+      padding: 12px 14px;
+      box-shadow: var(--shadow-popover);
+      border: 1px solid var(--card-border);
+      animation: slideInNotif 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes slideInNotif {
+      from { opacity: 0; transform: translateX(36px) scale(0.97); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+
+    .notif-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .notif-app-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      flex-shrink: 0;
+      background: linear-gradient(155deg, #2d7ef7, #1c5ed9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      box-shadow: 0 3px 8px rgba(28, 94, 217, 0.35);
+    }
+
+    .notif-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .notif-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2px;
+    }
+
+    .notif-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .notif-time {
+      font-size: 11px;
+      color: var(--text-tertiary);
+    }
+
+    .notif-body {
+      font-size: 12.5px;
+      line-height: 1.38;
+      color: var(--text-secondary);
+    }
+
+    .notif-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--divider);
+    }
+
+    /* Main Workspace Layout holding Settings + Popover */
+    .workspace-canvas {
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 28px;
+      margin-top: 8px;
+      z-index: 20;
+    }
+
+    /* MenuBarExtra Popover (360 x 480) */
+    .popover-anchor {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+
+    .popover-caret {
+      width: 14px;
+      height: 14px;
+      background: var(--glass-bg);
+      transform: rotate(45deg);
+      margin-right: 26px;
+      margin-bottom: -7px;
+      border-top: 1px solid var(--card-border);
+      border-left: 1px solid var(--card-border);
+      z-index: 2;
+    }
+
+    .popover-window {
+      width: 360px;
+      height: 480px;
+      border-radius: 14px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(185%);
+      -webkit-backdrop-filter: blur(28px) saturate(185%);
+      box-shadow: var(--shadow-popover);
+      border: 1px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .popover-anchor.hidden {
+      display: none;
+    }
+
+    .popover-header {
+      padding: 12px 13px;
+      border-bottom: 1px solid var(--divider);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .popover-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .brand-symbol {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.2s, background 0.2s;
+    }
+
+    .brand-symbol.paused {
+      background: var(--card-subtle);
+      color: var(--text-tertiary);
+    }
+
+    .brand-name {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 0 2px var(--success-soft);
+    }
+
+    .status-dot.paused {
+      background: var(--warning);
+      box-shadow: 0 0 0 2px var(--warning-soft);
+    }
+
+    .header-metrics-row {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 9px;
+      align-items: stretch;
+    }
+
+    .metric-card {
+      background: var(--card-subtle);
+      border-radius: 9px;
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .metric-value {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.01em;
+      margin-top: 1px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: 7px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border: 1px solid var(--card-border);
+      background: var(--btn-bg);
+      color: var(--text-primary);
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.14s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--btn-hover);
+      filter: brightness(1.02);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: transparent;
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0, 122, 255, 0.35);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent);
+      filter: brightness(1.08);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #ffffff;
+      border-color: transparent;
+      font-weight: 600;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: var(--danger);
+      filter: brightness(1.08);
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+
+    .btn-xs {
+      padding: 3px 8px;
+      font-size: 11.5px;
+      border-radius: 5px;
+    }
+
+    .btn-link {
+      background: transparent;
+      border: none;
+      color: var(--accent);
+      padding: 2px 4px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn-link:hover {
+      text-decoration: underline;
+    }
+
+    .btn-plain {
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      padding: 4px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .btn-plain:hover {
+      background: var(--card-subtle);
+    }
+
+    /* Native macOS Toggle Switch */
+    .mac-switch {
+      position: relative;
+      display: inline-block;
+      width: 34px;
+      height: 19px;
+      flex-shrink: 0;
+    }
+
+    .mac-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .mac-switch-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 99px;
+      background: rgba(120, 128, 145, 0.35);
+      transition: background 0.18s ease;
+      cursor: pointer;
+    }
+
+    .mac-switch-track::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+      transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .mac-switch input:checked + .mac-switch-track {
+      background: var(--accent);
+    }
+
+    .mac-switch input:checked + .mac-switch-track::after {
+      transform: translateX(15px);
+    }
+
+    /* Popover Scroll Body */
+    .popover-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .popover-body::-webkit-scrollbar {
+      width: 6px;
+    }
+    .popover-body::-webkit-scrollbar-thumb {
+      background: rgba(128, 136, 152, 0.35);
+      border-radius: 99px;
+    }
+
+    .status-banner {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--text-primary);
+      font-size: 12px;
+      line-height: 1.35;
+    }
+
+    .status-banner.error {
+      background: var(--danger-soft);
+    }
+
+    .status-banner-close {
+      margin-left: auto;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 12px;
+      padding: 2px 4px;
+    }
+
+    .section-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .section-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .section-title.accent {
+      color: var(--accent);
+    }
+
+    .count-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 99px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .pending-card {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .pending-card-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+    }
+
+    .dmg-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: linear-gradient(160deg, #f3f6fb, #cfd8e8);
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      color: #364154;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+
+    .pending-title {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .pending-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.35;
+      margin-top: 2px;
+    }
+
+    .pending-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .activity-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .activity-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 9px;
+      border-radius: 9px;
+      background: var(--card-subtle);
+      transition: background 0.14s ease;
+    }
+
+    .activity-row:hover {
+      background: var(--card-bg);
+    }
+
+    .file-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+    }
+
+    .activity-meta {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .activity-file {
+      font-size: 12.5px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .activity-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: 1px;
+    }
+
+    .activity-detail {
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: 1px;
+    }
+
+    .undone-label {
+      font-size: 11px;
+      color: var(--text-tertiary);
+      font-weight: 500;
+    }
+
+    .popover-footer {
+      padding: 8px 12px;
+      border-top: 1px solid var(--divider);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Settings Window (620 x 470) */
+    .settings-window {
+      width: 620px;
+      max-width: 100%;
+      min-height: 470px;
+      border-radius: 14px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(28px) saturate(185%);
+      -webkit-backdrop-filter: blur(28px) saturate(185%);
+      box-shadow: var(--shadow-window);
+      border: 1px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .settings-window.hidden {
+      display: none;
+    }
+
+    .window-titlebar {
+      padding: 10px 14px 8px;
+      border-bottom: 1px solid var(--divider);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: rgba(127, 127, 127, 0.04);
+    }
+
+    .window-chrome-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .traffic-lights {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .tl-btn {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+    }
+    .tl-red { background: #ff5f57; }
+    .tl-yellow { background: #febc2e; }
+    .tl-green { background: #28c840; }
+
+    .window-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .settings-tabs {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      overflow-x: auto;
+    }
+
+    .settings-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 8px;
+      padding: 6px 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      min-width: 104px;
+      transition: background 0.14s, color 0.14s;
+    }
+
+    .settings-tab:hover {
+      background: var(--card-subtle);
+      color: var(--text-primary);
+    }
+
+    .settings-tab.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .settings-body {
+      flex: 1;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    .form-section-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+      padding-left: 4px;
+    }
+
+    .form-group {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .form-row {
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .form-row + .form-row {
+      border-top: 1px solid var(--divider);
+    }
+
+    .form-row-stack {
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .form-row-stack + .form-row,
+    .form-row + .form-row-stack,
+    .form-row-stack + .form-row-stack {
+      border-top: 1px solid var(--divider);
+    }
+
+    .row-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .row-title {
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .row-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    .mono-path {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .pill-badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 99px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .pill-green { background: var(--success-soft); color: var(--success); }
+    .pill-blue { background: var(--accent-soft); color: var(--accent); }
+    .pill-orange { background: var(--warning-soft); color: var(--warning); }
+
+    .form-footer-note {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      padding: 0 4px;
+      line-height: 1.4;
+    }
+
+    /* Segmented Control */
+    .segmented {
+      display: inline-flex;
+      background: var(--card-subtle);
+      padding: 2px;
+      border-radius: 7px;
+      border: 1px solid var(--card-border);
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 16px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .segmented button.active {
+      background: var(--btn-bg);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Range Slider */
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .slider-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-tertiary);
+    }
+
+    /* Rule Row Controls */
+    .rule-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .icon-mini-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      border: 1px solid var(--card-border);
+      background: var(--btn-bg);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 11px;
+    }
+
+    .icon-mini-btn:hover {
+      color: var(--text-primary);
+      background: var(--btn-hover);
+    }
+
+    .icon-mini-btn.danger:hover {
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    /* Modal Sheet for Rule Editor */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.32);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 480px;
+      max-width: 100%;
+      border-radius: 14px;
+      background: var(--glass-solid);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--shadow-window);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--divider);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .modal-body {
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .field-label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .text-input, .select-input {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--card-border);
+      background: var(--input-bg);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+    }
+
+    .modal-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--divider);
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    /* Interactive Demo Simulator Bar */
+    .simulator-bar {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 99px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid var(--card-border);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+      z-index: 800;
+      max-width: calc(100vw - 24px);
+    }
+
+    body.clean-mode .simulator-bar {
+      display: none;
+    }
+
+    .sim-tag {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      padding: 0 6px;
+    }
+
+    /* macOS Sonoma Dock */
+    .macos-dock {
+      position: fixed;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      height: 54px;
+      padding: 6px 10px;
+      border-radius: 16px;
+      background: var(--dock-bg);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.32);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 750;
+    }
+
+    .dock-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      position: relative;
+      cursor: pointer;
+      transition: transform 0.16s ease;
+    }
+
+    .dock-icon:hover {
+      transform: translateY(-4px) scale(1.08);
+    }
+
+    .dock-icon.has-dot::after {
+      content: "";
+      position: absolute;
+      bottom: -5px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--text-primary);
+      opacity: 0.7;
+    }
+
+    .dock-agenttidy {
+      background: linear-gradient(155deg, #2d7ef7, #1c5ed9);
+      color: #fff;
+      box-shadow: 0 4px 10px rgba(28, 94, 217, 0.35);
+    }
+
+    .dock-agenttidy.hidden {
+      display: none;
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 30px;
+      background: var(--divider);
+      margin: 0 2px;
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 13px;
+      height: 13px;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    @media (max-width: 1040px) {
+      .desktop-files {
+        display: none;
+      }
+    }
+
+    @media (max-width: 680px) {
+      .desktop-stage {
+        padding: 40px 10px 140px;
+      }
+      .popover-window {
+        width: 100%;
+        max-width: 360px;
+      }
+      .settings-window {
+        width: 100%;
+      }
+      .simulator-bar {
+        border-radius: 16px;
+        bottom: 72px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- macOS Sonoma Top Menu Bar -->
+  <header class="macos-menubar">
+    <div class="menubar-left">
+      <span class="menubar-item" aria-label="Apple menu" style="padding: 2px 6px;">
+        <svg width="13" height="15" viewBox="0 0 14 17" fill="currentColor" aria-hidden="true">
+          <path d="M11.67 8.95c-.02-1.92 1.57-2.85 1.64-2.9-.9-1.31-2.29-1.49-2.78-1.51-1.18-.12-2.31.7-2.91.7-.6 0-1.53-.68-2.51-.66-1.29.02-2.49.75-3.15 1.91-1.35 2.34-.34 5.8.97 7.7.64.93 1.4 1.97 2.41 1.93.96-.04 1.33-.62 2.5-.62 1.16 0 1.49.62 2.51.6 1.04-.02 1.69-.94 2.33-1.88.74-1.08 1.04-2.12 1.06-2.18-.02-.01-2.05-.79-2.07-3.09ZM9.74 3.24c.53-.65.89-1.54.79-2.44-.77.03-1.7.51-2.25 1.16-.49.57-.92 1.48-.8 2.36.86.07 1.73-.44 2.26-1.08Z"/>
+        </svg>
+      </span>
+      <span class="menubar-item menubar-app-bold">Finder</span>
+      <span class="menubar-item">File</span>
+      <span class="menubar-item">Edit</span>
+      <span class="menubar-item">View</span>
+      <span class="menubar-item">Go</span>
+    </div>
+    <div class="menubar-right">
+      <button id="menuBarBtn" class="menubar-status-btn active" title="AgentTidy — Smart Downloads & Desktop Janitor">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+          <path fill-rule="evenodd" d="M2.75 4.25C1.784 4.25 1 5.034 1 6v7.25C1 14.216 1.784 15 2.75 15h10.5c.966 0 1.75-.784 1.75-1.75V9.5a.75.75 0 0 0-1.5 0v3.75a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25V6a.25.25 0 0 1 .25-.25h3.073c.166 0 .325.066.442.183l.884.884c.398.398.938.621 1.501.621h1.1a.75.75 0 0 0 0-1.5h-1.1a.625.625 0 0 1-.442-.183l-.884-.884A2.125 2.125 0 0 0 5.823 4.25H2.75Z"/>
+          <path d="M13.75 1.5c.22 0 .412.152.462.366l.35 1.506 1.506.35a.475.475 0 0 1 0 .925l-1.506.35-.35 1.506a.475.475 0 0 1-.925 0l-.35-1.506-1.506-.35a.475.475 0 0 1 0-.925l1.506-.35.35-1.506a.475.475 0 0 1 .463-.366Z"/>
+          <path d="M10.25 9.25a.65.65 0 0 0-.65.65v.35H6.4a.65.65 0 1 0 0 1.3h3.2v.35a.65.65 0 1 0 1.3 0v-2a.65.65 0 0 0-.65-.65Z"/>
+        </svg>
+        <span id="menuBarBadge" class="menubar-badge">1</span>
+      </button>
+      <span class="menubar-item" style="font-size: 12px;">Wi-Fi</span>
+      <span class="menubar-item" id="clockText" style="font-size: 12.5px; font-variant-numeric: tabular-nums;">Mon 9:41 AM</span>
+    </div>
+  </header>
+
+  <!-- Native Actionable macOS Notification Stack -->
+  <div id="notifStack" class="macos-notification-stack" aria-live="polite"></div>
+
+  <!-- Simulated Desktop Icons -->
+  <aside id="desktopFiles" class="desktop-files" aria-hidden="true"></aside>
+
+  <!-- Main Stage -->
+  <main class="desktop-stage">
+    <div class="workspace-canvas">
+
+      <!-- Settings Window (620 x 470) -->
+      <section id="settingsWindow" class="settings-window" aria-label="AgentTidy Settings Window">
+        <div class="window-titlebar">
+          <div class="window-chrome-row">
+            <div class="traffic-lights">
+              <button class="tl-btn tl-red" id="closeSettingsBtn" title="Close Settings"></button>
+              <button class="tl-btn tl-yellow" title="Minimize"></button>
+              <button class="tl-btn tl-green" title="Zoom"></button>
+            </div>
+            <div class="window-title">AgentTidy Settings</div>
+            <div style="width: 52px;"></div>
+          </div>
+          <nav class="settings-tabs" role="tablist">
+            <button class="settings-tab active" data-tab="folders" role="tab">
+              <span>📁</span><span>Folders &amp; Access</span>
+            </button>
+            <button class="settings-tab" data-tab="rules" role="tab">
+              <span>⚡</span><span>Sorting Rules</span>
+            </button>
+            <button class="settings-tab" data-tab="screenshots" role="tab">
+              <span>📸</span><span>Screenshots</span>
+            </button>
+            <button class="settings-tab" data-tab="dmg" role="tab">
+              <span>💿</span><span>DMG Cleanup</span>
+            </button>
+          </nav>
+        </div>
+        <div id="settingsBody" class="settings-body"></div>
+      </section>
+
+      <!-- MenuBarExtra Popover (360 x 480) -->
+      <aside id="popoverAnchor" class="popover-anchor" aria-label="AgentTidy Menu Bar Popover">
+        <div class="popover-caret"></div>
+        <div class="popover-window">
+          <div class="popover-header">
+            <div class="popover-title-row">
+              <div class="brand-group">
+                <div id="brandSymbol" class="brand-symbol">
+                  <svg width="17" height="17" viewBox="0 0 18 18" fill="currentColor">
+                    <path fill-rule="evenodd" d="M2.75 4.25C1.784 4.25 1 5.034 1 6v7.25C1 14.216 1.784 15 2.75 15h10.5c.966 0 1.75-.784 1.75-1.75V9.5a.75.75 0 0 0-1.5 0v3.75a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25V6a.25.25 0 0 1 .25-.25h3.073c.166 0 .325.066.442.183l.884.884c.398.398.938.621 1.501.621h1.1a.75.75 0 0 0 0-1.5h-1.1a.625.625 0 0 1-.442-.183l-.884-.884A2.125 2.125 0 0 0 5.823 4.25H2.75Z"/>
+                    <path d="M13.75 1.5c.22 0 .412.152.462.366l.35 1.506 1.506.35a.475.475 0 0 1 0 .925l-1.506.35-.35 1.506a.475.475 0 0 1-.925 0l-.35-1.506-1.506-.35a.475.475 0 0 1 0-.925l1.506-.35.35-1.506a.475.475 0 0 1 .463-.366Z"/>
+                  </svg>
+                </div>
+                <div>
+                  <div class="brand-name">AgentTidy</div>
+                  <div class="status-line">
+                    <span id="statusDot" class="status-dot"></span>
+                    <span id="statusLabel">Active</span>
+                  </div>
+                </div>
+              </div>
+              <label class="mac-switch" title="Pause / Resume background watcher">
+                <input type="checkbox" id="activeToggle" checked />
+                <span class="mac-switch-track"></span>
+              </label>
+            </div>
+
+            <div class="header-metrics-row">
+              <div class="metric-card">
+                <span class="metric-label">Space Reclaimed</span>
+                <span id="spaceReclaimedVal" class="metric-value">1.42 GB</span>
+              </div>
+              <button id="runCleanupBtn" class="btn btn-primary">
+                <span>✨</span>
+                <span id="runCleanupText">Run Cleanup Now</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="popoverBody" class="popover-body"></div>
+
+          <div class="popover-footer">
+            <button id="openSettingsBtn" class="btn-plain">⚙️ Settings…</button>
+            <button id="quitBtn" class="btn-plain" style="color: var(--text-secondary);">⏻ Quit</button>
+          </div>
+        </div>
+      </aside>
+
+    </div>
+  </main>
+
+  <!-- Interactive Demo Controls -->
+  <div class="simulator-bar" role="toolbar" aria-label="Interactive Simulator Controls">
+    <span class="sim-tag">Interactive Demo</span>
+    <button id="simInstallBtn" class="btn btn-sm">💿 Simulate App Install</button>
+    <button id="simDropBtn" class="btn btn-sm">📥 Drop File in Downloads</button>
+    <button id="simNotifBtn" class="btn btn-sm">🔔 Show macOS Banner</button>
+    <button id="simThemeBtn" class="btn btn-sm">🌗 Dark Mode</button>
+    <button id="simToggleSettingsBtn" class="btn btn-sm">⚙️ Toggle Settings</button>
+  </div>
+
+  <!-- macOS Sonoma Dock -->
+  <footer class="macos-dock" aria-label="macOS Dock">
+    <div class="dock-icon has-dot" style="background: linear-gradient(160deg, #43a2ff, #1f74e8); color: #fff;" title="Finder">😊</div>
+    <div class="dock-icon" style="background: linear-gradient(160deg, #60d394, #28a745); color: #fff;" title="Messages">💬</div>
+    <div class="dock-icon" style="background: linear-gradient(160deg, #63b3ed, #3182ce); color: #fff;" title="Safari">🧭</div>
+    <div class="dock-icon" style="background: linear-gradient(160deg, #2b3240, #161a24); color: #fff;" title="Terminal">&gt;_</div>
+    <div id="dockAgentTidy" class="dock-icon dock-agenttidy has-dot hidden" title="AgentTidy (Dock visibility enabled in Settings)">
+      <svg width="22" height="22" viewBox="0 0 18 18" fill="currentColor">
+        <path fill-rule="evenodd" d="M2.75 4.25C1.784 4.25 1 5.034 1 6v7.25C1 14.216 1.784 15 2.75 15h10.5c.966 0 1.75-.784 1.75-1.75V9.5a.75.75 0 0 0-1.5 0v3.75a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25V6a.25.25 0 0 1 .25-.25h3.073c.166 0 .325.066.442.183l.884.884c.398.398.938.621 1.501.621h1.1a.75.75 0 0 0 0-1.5h-1.1a.625.625 0 0 1-.442-.183l-.884-.884A2.125 2.125 0 0 0 5.823 4.25H2.75Z"/>
+        <path d="M13.75 1.5c.22 0 .412.152.462.366l.35 1.506 1.506.35a.475.475 0 0 1 0 .925l-1.506.35-.35 1.506a.475.475 0 0 1-.925 0l-.35-1.506-1.506-.35a.475.475 0 0 1 0-.925l1.506-.35.35-1.506a.475.475 0 0 1 .463-.366Z"/>
+      </svg>
+    </div>
+    <div class="dock-divider"></div>
+    <div class="dock-icon" style="background: linear-gradient(160deg, #98c7ff, #549cf5); color: #fff;" title="Downloads">⬇️</div>
+    <div class="dock-icon" style="background: linear-gradient(160deg, #e5e9f2, #bcc5d6); color: #4a5568;" title="Trash">🗑️</div>
+  </footer>
+
+  <!-- Rule Editor Modal -->
+  <div id="ruleModalBackdrop" class="modal-backdrop">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="ruleModalTitle">
+      <div id="ruleModalTitle" class="modal-header">Add Sorting Rule</div>
+      <div class="modal-body">
+        <label class="field-label">
+          Rule Name
+          <input id="ruleNameInput" class="text-input" type="text" placeholder="e.g. Client Deliverables" />
+        </label>
+        <label class="field-label">
+          Match Condition
+          <select id="ruleMatchTypeInput" class="select-input">
+            <option value="keywords">Filename Keywords</option>
+            <option value="regex">Regular Expression</option>
+            <option value="fileExtensions">File Extensions</option>
+            <option value="sourceMetadata">Source / UTM Metadata</option>
+            <option value="strayDesktop">Stray Desktop Files</option>
+          </select>
+        </label>
+        <label class="field-label">
+          Pattern
+          <input id="rulePatternInput" class="text-input" type="text" placeholder="e.g. Invoice, ClientA, Design" />
+        </label>
+        <label class="field-label">
+          Destination Folder
+          <input id="ruleDestInput" class="text-input mono-path" type="text" placeholder="~/Documents/Projects/<ProjectName>" />
+        </label>
+        <label class="field-label">
+          Minimum File Age (Hours)
+          <input id="ruleAgeInput" class="text-input" type="number" min="0" max="720" value="0" />
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button id="cancelRuleModalBtn" class="btn">Cancel</button>
+        <button id="saveRuleModalBtn" class="btn btn-primary">Save Rule</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+
+    const state = {
+      isActive: true,
+      showDockIcon: params.get('dock') === '1',
+      launchAtLogin: true,
+      popoverOpen: params.get('popover') !== 'closed',
+      settingsOpen: params.get('settings') !== 'closed',
+      activeTab: params.get('tab') || 'folders',
+      totalReclaimedMB: 1420,
+      isRunningCleanup: false,
+      statusBanner: null,
+      errorBanner: null,
+      folders: [
+        {
+          kind: 'downloads',
+          name: 'Downloads',
+          icon: '⬇️',
+          path: '~/Downloads',
+          purpose: 'Watch incoming downloads, sort project files, archive screenshots, and match app installers.',
+          bookmarked: true,
+          accessible: true
+        },
+        {
+          kind: 'desktop',
+          name: 'Desktop',
+          icon: '🖥️',
+          path: '~/Desktop',
+          purpose: 'Clean up stray files older than 24 hours and archive old macOS screenshots.',
+          bookmarked: true,
+          accessible: true
+        },
+        {
+          kind: 'applications',
+          name: 'Applications',
+          icon: '🧩',
+          path: '/Applications',
+          purpose: 'Detect newly installed .app bundles to trigger smart .dmg/.pkg cleanup prompts.',
+          bookmarked: true,
+          accessible: true
+        }
+      ],
+      rules: [
+        {
+          id: 'r1',
+          name: 'Project Keywords Router',
+          enabled: true,
+          matchType: 'keywords',
+          pattern: 'Invoice, ClientA, Design',
+          destination: '~/Documents/Projects/<ProjectName>',
+          minAgeHours: 0
+        },
+        {
+          id: 'r2',
+          name: 'Stray Desktop Cleanup (24h)',
+          enabled: true,
+          matchType: 'strayDesktop',
+          pattern: '',
+          destination: '~/Desktop/Desktop Archive/YYYY-MM/<Category>',
+          minAgeHours: 24
+        },
+        {
+          id: 'r3',
+          name: 'Design Assets by Source Metadata',
+          enabled: false,
+          matchType: 'sourceMetadata',
+          pattern: 'figma.com, utm_source=dribbble, unsplash.com',
+          destination: '~/Documents/Projects/Design',
+          minAgeHours: 0
+        },
+        {
+          id: 'r4',
+          name: 'Archives & Spreadsheets',
+          enabled: false,
+          matchType: 'fileExtensions',
+          pattern: 'csv, xlsx, numbers',
+          destination: '~/Documents/Spreadsheets',
+          minAgeHours: 0
+        }
+      ],
+      screenshotEnabled: true,
+      screenshotSchedule: 'daily',
+      screenshotAgeDays: 7,
+      screenshotArchivePath: '~/Pictures/Screenshots Archive',
+      screenshotArchiveResult: null,
+      dmgEnabled: true,
+      dmgMinSizeMB: 20,
+      dmgAutoEject: true,
+      notifAuthorized: true,
+      pendingDMGs: [
+        {
+          id: 'dmg-vscode',
+          appName: 'Visual Studio Code',
+          installer: 'VSCode-darwin-universal.dmg',
+          sizeMB: 245,
+          mountedVolume: '/Volumes/Visual Studio Code'
+        }
+      ],
+      activities: [
+        {
+          id: 'a1',
+          file: 'Invoice_Q4_ClientA.pdf',
+          icon: '📄',
+          rule: 'Project Keywords Router',
+          time: '2 min ago',
+          detail: 'Moved to ~/Documents/Projects/Invoice',
+          originalDir: '~/Downloads',
+          canUndo: true,
+          undone: false
+        },
+        {
+          id: 'a2',
+          file: 'Screenshots-2026-11.zip',
+          icon: '🗜️',
+          rule: 'Screenshot Archiver',
+          time: '1 hr ago',
+          detail: 'Archived 14 screenshots • Saved 38.4 MB',
+          originalDir: '',
+          canUndo: false,
+          undone: false
+        },
+        {
+          id: 'a3',
+          file: 'Design_System_v3.fig',
+          icon: '🎨',
+          rule: 'Project Keywords Router',
+          time: '3 hr ago',
+          detail: 'Moved to ~/Documents/Projects/Design',
+          originalDir: '~/Downloads',
+          canUndo: true,
+          undone: false
+        },
+        {
+          id: 'a4',
+          file: 'Meeting_Notes_Old.pdf',
+          icon: '📄',
+          rule: 'Stray Desktop Cleanup (24h)',
+          time: 'Yesterday',
+          detail: 'Moved to ~/Desktop/Desktop Archive/2026-12/Documents',
+          originalDir: '~/Desktop',
+          canUndo: true,
+          undone: false
+        }
+      ],
+      desktopIcons: [
+        { id: 'df1', icon: '📸', name: 'Screenshot 2026-12-02.png' },
+        { id: 'df2', icon: '📄', name: 'Draft_Notes.pdf' },
+        { id: 'df3', icon: '📁', name: 'Desktop Archive' }
+      ],
+      editingRuleId: null
+    };
+
+    const sampleApps = [
+      { appName: 'Figma', installer: 'Figma-124.2-arm64.dmg', sizeMB: 184, mountedVolume: '/Volumes/Figma' },
+      { appName: 'Raycast', installer: 'Raycast_1.86_universal.dmg', sizeMB: 96, mountedVolume: '/Volumes/Raycast' },
+      { appName: 'Slack', installer: 'Slack-4.41.98-macOS.dmg', sizeMB: 218, mountedVolume: '/Volumes/Slack' },
+      { appName: 'Arc Browser', installer: 'Arc-1.71.0-universal.dmg', sizeMB: 312, mountedVolume: '/Volumes/Arc' }
+    ];
+    let sampleAppCursor = 0;
+
+    const sampleDrops = [
+      { name: 'ClientA_Contract_Signed.pdf', icon: '📄', keyword: 'ClientA' },
+      { name: 'Design_Hero_Banner.png', icon: '🎨', keyword: 'Design' },
+      { name: 'Invoice_Dec_2026.pdf', icon: '🧾', keyword: 'Invoice' },
+      { name: 'BigDataset.zip.crdownload', icon: '⏳', partial: true }
+    ];
+    let sampleDropCursor = 0;
+
+    const matchTypeLabels = {
+      keywords: 'Filename Keywords',
+      regex: 'Regular Expression',
+      fileExtensions: 'File Extensions',
+      sourceMetadata: 'Source / UTM Metadata',
+      strayDesktop: 'Stray Desktop Files'
+    };
+
+    function formatSize(mb) {
+      if (mb >= 1000) {
+        return (mb / 1000).toFixed(2) + ' GB';
+      }
+      return Math.round(mb) + ' MB';
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderAll() {
+      renderChrome();
+      renderPopover();
+      renderSettings();
+      renderDesktopFiles();
+    }
+
+    function renderChrome() {
+      const badge = document.getElementById('menuBarBadge');
+      if (state.pendingDMGs.length > 0) {
+        badge.style.display = 'inline-block';
+        badge.textContent = String(state.pendingDMGs.length);
+      } else {
+        badge.style.display = 'none';
+      }
+
+      document.getElementById('menuBarBtn').classList.toggle('active', state.popoverOpen);
+      document.getElementById('popoverAnchor').classList.toggle('hidden', !state.popoverOpen);
+      document.getElementById('settingsWindow').classList.toggle('hidden', !state.settingsOpen);
+      document.getElementById('dockAgentTidy').classList.toggle('hidden', !state.showDockIcon);
+
+      document.getElementById('activeToggle').checked = state.isActive;
+      document.getElementById('statusDot').classList.toggle('paused', !state.isActive);
+      document.getElementById('brandSymbol').classList.toggle('paused', !state.isActive);
+      document.getElementById('statusLabel').textContent = state.isActive ? 'Active' : 'Paused';
+      document.getElementById('spaceReclaimedVal').textContent = formatSize(state.totalReclaimedMB);
+
+      const runBtn = document.getElementById('runCleanupBtn');
+      const runText = document.getElementById('runCleanupText');
+      runBtn.disabled = state.isRunningCleanup;
+      if (state.isRunningCleanup) {
+        runBtn.firstElementChild.innerHTML = '<span class="spinner"></span>';
+        runText.textContent = 'Cleaning…';
+      } else {
+        runBtn.firstElementChild.textContent = '✨';
+        runText.textContent = 'Run Cleanup Now';
+      }
+
+      document.querySelectorAll('.settings-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
+      });
+    }
+
+    function renderDesktopFiles() {
+      const container = document.getElementById('desktopFiles');
+      container.innerHTML = state.desktopIcons.map(f => `
+        <div class="desktop-file-item">
+          <div class="desktop-file-glyph">${f.icon}</div>
+          <div class="desktop-file-name">${escapeHtml(f.name)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderPopover() {
+      const body = document.getElementById('popoverBody');
+      let html = '';
+
+      if (state.errorBanner) {
+        html += `
+          <div class="status-banner error">
+            <span>⚠️</span>
+            <span>${escapeHtml(state.errorBanner)}</span>
+            <button class="status-banner-close" onclick="dismissBanners()">✕</button>
+          </div>
+        `;
+      } else if (state.statusBanner) {
+        html += `
+          <div class="status-banner">
+            <span>ℹ️</span>
+            <span>${escapeHtml(state.statusBanner)}</span>
+            <button class="status-banner-close" onclick="dismissBanners()">✕</button>
+          </div>
+        `;
+      }
+
+      if (state.pendingDMGs.length > 0) {
+        html += `
+          <div>
+            <div class="section-header-row">
+              <div class="section-title accent">💿 Pending Installer Cleanup</div>
+              <span class="count-pill">${state.pendingDMGs.length}</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              ${state.pendingDMGs.map(item => `
+                <div class="pending-card">
+                  <div class="pending-card-top">
+                    <div class="dmg-icon">DMG</div>
+                    <div style="min-width:0; flex:1;">
+                      <div class="pending-title">Installed ${escapeHtml(item.appName)}</div>
+                      <div class="pending-sub">Move ${escapeHtml(item.installer)} (${formatSize(item.sizeMB)}) to Trash?</div>
+                    </div>
+                  </div>
+                  <div class="pending-actions">
+                    <button class="btn btn-danger btn-sm" onclick="trashDMG('${item.id}')">🗑️ Move to Trash</button>
+                    <button class="btn btn-sm" onclick="keepDMG('${item.id}')">Keep</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      const hasUndoable = state.activities.some(a => a.canUndo && !a.undone);
+      html += `
+        <div>
+          <div class="section-header-row">
+            <div class="section-title">Recent Activity</div>
+            ${hasUndoable ? `<button class="btn-link" onclick="undoLastAction()">↩ Undo Last</button>` : ''}
+          </div>
+          <div class="activity-list">
+            ${state.activities.map(entry => `
+              <div class="activity-row">
+                <div class="file-badge">${entry.icon}</div>
+                <div class="activity-meta">
+                  <div class="activity-file">${escapeHtml(entry.file)}</div>
+                  <div class="activity-sub">${escapeHtml(entry.rule)} • ${escapeHtml(entry.time)}</div>
+                  ${entry.detail ? `<div class="activity-detail">${escapeHtml(entry.detail)}</div>` : ''}
+                </div>
+                ${entry.canUndo && !entry.undone
+                  ? `<button class="btn btn-xs" onclick="undoActivity('${entry.id}')">Undo</button>`
+                  : (entry.undone && entry.canUndo ? `<span class="undone-label">Undone</span>` : '')}
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      body.innerHTML = html;
+    }
+
+    function renderSettings() {
+      const body = document.getElementById('settingsBody');
+
+      if (state.activeTab === 'folders') {
+        body.innerHTML = `
+          <div>
+            <div class="form-section-title">Watched Folders &amp; Persistent Bookmarks</div>
+            <div class="form-group">
+              ${state.folders.map(f => `
+                <div class="form-row">
+                  <div style="font-size:20px; width:26px; text-align:center;">${f.icon}</div>
+                  <div class="row-main">
+                    <div class="row-title">
+                      <span>${escapeHtml(f.name)}</span>
+                      <span class="pill-badge ${f.bookmarked ? 'pill-green' : 'pill-orange'}">
+                        ${f.bookmarked ? 'Bookmarked' : 'Needs Access'}
+                      </span>
+                    </div>
+                    <div class="mono-path">${escapeHtml(f.path)}</div>
+                    <div class="row-sub">${escapeHtml(f.purpose)}</div>
+                  </div>
+                  <button class="btn btn-sm" onclick="verifyFolder('${f.kind}')">
+                    ${f.bookmarked ? 'Re-verify…' : 'Grant Access…'}
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+            <div class="form-footer-note" style="margin-top:6px;">
+              Grant folder access once via NSOpenPanel so AgentTidy persists Security-Scoped Bookmarks across reboots.
+            </div>
+          </div>
+
+          <div>
+            <div class="form-section-title">System &amp; Startup</div>
+            <div class="form-group">
+              <div class="form-row">
+                <div class="row-main">
+                  <div class="row-title">Launch at Login</div>
+                  <div class="row-sub">Start AgentTidy automatically via SMAppService.mainApp when you sign in.</div>
+                </div>
+                <label class="mac-switch">
+                  <input type="checkbox" ${state.launchAtLogin ? 'checked' : ''} onchange="toggleLaunchAtLogin(this.checked)" />
+                  <span class="mac-switch-track"></span>
+                </label>
+              </div>
+              <div class="form-row">
+                <div class="row-main">
+                  <div class="row-title">Show Icon in Dock</div>
+                  <div class="row-sub">Keep disabled (LSUIElement) to run cleanly as a background menu bar utility.</div>
+                </div>
+                <label class="mac-switch">
+                  <input type="checkbox" ${state.showDockIcon ? 'checked' : ''} onchange="toggleDockIcon(this.checked)" />
+                  <span class="mac-switch-track"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.activeTab === 'rules') {
+        body.innerHTML = `
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+            <div>
+              <div style="font-size:14px; font-weight:700;">Project &amp; File Sorting Rules</div>
+              <div class="row-sub">Rules evaluate top-to-bottom after the 1.5s file watcher debounce window.</div>
+            </div>
+            <div style="display:flex; gap:7px;">
+              <button class="btn btn-sm" onclick="resetDefaultRules()">Reset Defaults</button>
+              <button class="btn btn-primary btn-sm" onclick="openRuleModal(null)">+ Add Rule</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            ${state.rules.map((r, idx) => `
+              <div class="form-row">
+                <input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="toggleRule('${r.id}', this.checked)" style="accent-color:var(--accent); width:15px; height:15px; cursor:pointer;" />
+                <div class="row-main">
+                  <div class="row-title">
+                    <span style="opacity:${r.enabled ? 1 : 0.55};">${escapeHtml(r.name)}</span>
+                    <span class="pill-badge pill-blue">${escapeHtml(matchTypeLabels[r.matchType] || r.matchType)}</span>
+                    ${r.minAgeHours > 0 ? `<span class="pill-badge pill-orange">&gt; ${r.minAgeHours}h</span>` : ''}
+                  </div>
+                  <div class="row-sub" style="display:flex; gap:5px; align-items:center; flex-wrap:wrap;">
+                    ${r.pattern ? `<span>Match: ${escapeHtml(r.pattern)}</span><span>→</span>` : ''}
+                    <span class="mono-path">${escapeHtml(r.destination)}</span>
+                  </div>
+                </div>
+                <div class="rule-controls">
+                  <button class="icon-mini-btn" onclick="moveRule(${idx}, -1)" title="Move Up" ${idx === 0 ? 'disabled' : ''}>↑</button>
+                  <button class="icon-mini-btn" onclick="moveRule(${idx}, 1)" title="Move Down" ${idx === state.rules.length - 1 ? 'disabled' : ''}>↓</button>
+                  <button class="btn btn-xs" onclick="openRuleModal('${r.id}')">Edit</button>
+                  <button class="icon-mini-btn danger" onclick="deleteRule('${r.id}')" title="Delete">🗑</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (state.activeTab === 'screenshots') {
+        body.innerHTML = `
+          <div>
+            <div class="form-section-title">Automatic Archiving</div>
+            <div class="form-group">
+              <div class="form-row">
+                <div class="row-main">
+                  <div class="row-title">Enable Monthly Screenshot Archiver</div>
+                  <div class="row-sub">Detects macOS screenshots on Desktop &amp; Downloads via kMDItemIsScreenCapture and filename patterns.</div>
+                </div>
+                <label class="mac-switch">
+                  <input type="checkbox" ${state.screenshotEnabled ? 'checked' : ''} onchange="state.screenshotEnabled=this.checked; renderSettings();" />
+                  <span class="mac-switch-track"></span>
+                </label>
+              </div>
+              <div class="form-row">
+                <div class="row-main">
+                  <div class="row-title">Schedule Frequency</div>
+                </div>
+                <div class="segmented">
+                  <button class="${state.screenshotSchedule === 'daily' ? 'active' : ''}" onclick="state.screenshotSchedule='daily'; renderSettings();">Daily</button>
+                  <button class="${state.screenshotSchedule === 'weekly' ? 'active' : ''}" onclick="state.screenshotSchedule='weekly'; renderSettings();">Weekly</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="form-section-title">Age Threshold &amp; Destination</div>
+            <div class="form-group">
+              <div class="form-row-stack">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span style="font-size:13px; font-weight:600;">Archive Screenshots Older Than</span>
+                  <span style="font-size:14px; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums;">
+                    ${state.screenshotAgeDays} day${state.screenshotAgeDays === 1 ? '' : 's'}
+                  </span>
+                </div>
+                <input type="range" min="1" max="60" step="1" value="${state.screenshotAgeDays}"
+                  oninput="state.screenshotAgeDays=Number(this.value); renderSettings();" />
+                <div class="slider-ticks">
+                  <span>1 day</span><span>3 days</span><span>30 days</span><span>60 days</span>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="row-main">
+                  <div class="row-title">Archive Folder</div>
+                  <div class="mono-path">${escapeHtml(state.screenshotArchivePath)}</div>
+                </div>
+                <button class="btn btn-sm" onclick="cycleArchivePath()">Choose Folder…</button>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="form-group">
+              <div class="form-row">
+                <button class="btn btn-primary" onclick="archiveScreenshotsNow()">📦 Archive Old Screenshots Now</button>
+                <span class="row-sub" style="text-align:right; flex:1;">
+                  ${state.screenshotArchiveResult ? escapeHtml(state.screenshotArchiveResult) : 'Compresses via /usr/bin/ditto, verifies zip, then moves originals to Trash.'}
+                </span>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (state.activeTab === 'dmg') {
+        body.innerHTML = `
+          <div>
+            <div class="form-section-title">Post-Install Installer Detection</div>
+            <div class="form-group">
+              <div class="form-row">
+                <div class="row-main">
+                  <div class="row-title">Detect Newly Installed Apps</div>
+                  <div class="row-sub">Monitors /Applications for newly added .app bundles and fuzzy-matches .dmg/.pkg files in Downloads.</div>
+                </div>
+                <label class="mac-switch">
+                  <input type="checkbox" ${state.dmgEnabled ? 'checked' : ''} onchange="state.dmgEnabled=this.checked; renderSettings();" />
+                  <span class="mac-switch-track"></span>
+                </label>
+              </div>
+              <div class="form-row-stack">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span style="font-size:13px; font-weight:600;">Minimum Installer Size Filter</span>
+                  <span style="font-size:14px; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums;">
+                    ${state.dmgMinSizeMB === 0 ? 'Any Size' : '> ' + state.dmgMinSizeMB + ' MB'}
+                  </span>
+                </div>
+                <input type="range" min="0" max="500" step="5" value="${state.dmgMinSizeMB}"
+                  ${state.dmgEnabled ? '' : 'disabled'}
+                  oninput="state.dmgMinSizeMB=Number(this.value); renderSettings();" />
+                <div class="slider-ticks">
+                  <span>0 MB</span><span>20 MB (Default)</span><span>250 MB</span><span>500 MB</span>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="row-main">
+                  <div class="row-title">Auto-Eject Mounted Disk Images</div>
+                  <div class="row-sub">Automatically unmount /Volumes disk images before moving the backing .dmg to Trash.</div>
+                </div>
+                <label class="mac-switch">
+                  <input type="checkbox" ${state.dmgAutoEject ? 'checked' : ''} ${state.dmgEnabled ? '' : 'disabled'} onchange="state.dmgAutoEject=this.checked; renderSettings();" />
+                  <span class="mac-switch-track"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="form-section-title">Actionable macOS Notifications</div>
+            <div class="form-group">
+              <div class="form-row">
+                <div class="row-main">
+                  <div class="row-title">Notification Permission</div>
+                  <div class="row-sub">Actionable "Move to Trash" / "Keep" UNUserNotificationCenter alerts are active.</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <span class="pill-badge pill-green">✓ Authorized</span>
+                  <button class="btn btn-sm" onclick="showNotificationForPending()">Test Banner</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // Actions
+    window.dismissBanners = function() {
+      state.statusBanner = null;
+      state.errorBanner = null;
+      renderPopover();
+    };
+
+    window.trashDMG = function(id) {
+      const idx = state.pendingDMGs.findIndex(d => d.id === id);
+      if (idx === -1) return;
+      const item = state.pendingDMGs.splice(idx, 1)[0];
+      state.totalReclaimedMB += item.sizeMB;
+      const ejectNote = state.dmgAutoEject ? ' & ejected volume' : '';
+      state.activities.unshift({
+        id: 'act-' + Date.now(),
+        file: item.installer,
+        icon: '🗑️',
+        rule: `DMG Cleanup (${item.appName})`,
+        time: 'Just now',
+        detail: `Moved to Trash (${formatSize(item.sizeMB)})${ejectNote}`,
+        originalDir: '',
+        canUndo: false,
+        undone: false
+      });
+      state.statusBanner = `Moved ${item.installer} to Trash (${formatSize(item.sizeMB)} reclaimed).`;
+      removeNotification(id);
+      renderAll();
+    };
+
+    window.keepDMG = function(id) {
+      const idx = state.pendingDMGs.findIndex(d => d.id === id);
+      if (idx === -1) return;
+      const item = state.pendingDMGs.splice(idx, 1)[0];
+      state.statusBanner = `Kept ${item.installer} in ~/Downloads.`;
+      removeNotification(id);
+      renderAll();
+    };
+
+    window.undoActivity = function(id) {
+      const entry = state.activities.find(a => a.id === id);
+      if (!entry || !entry.canUndo || entry.undone) return;
+      entry.undone = true;
+      state.activities.unshift({
+        id: 'rev-' + Date.now(),
+        file: entry.file,
+        icon: '↩️',
+        rule: `Undo: ${entry.rule}`,
+        time: 'Just now',
+        detail: `Restored to ${entry.originalDir || '~/Downloads'}`,
+        originalDir: '',
+        canUndo: false,
+        undone: true
+      });
+      state.statusBanner = `Restored ${entry.file} to ${entry.originalDir || '~/Downloads'}.`;
+      renderAll();
+    };
+
+    window.undoLastAction = function() {
+      const latest = state.activities.find(a => a.canUndo && !a.undone);
+      if (latest) window.undoActivity(latest.id);
+    };
+
+    window.verifyFolder = function(kind) {
+      const f = state.folders.find(x => x.kind === kind);
+      if (!f) return;
+      f.bookmarked = true;
+      state.statusBanner = `Verified persistent bookmark for ${f.name} (${f.path}).`;
+      renderAll();
+    };
+
+    window.toggleLaunchAtLogin = function(val) {
+      state.launchAtLogin = val;
+      state.statusBanner = val ? 'Registered AgentTidy in Login Items (SMAppService).' : 'Removed AgentTidy from Login Items.';
+      renderAll();
+    };
+
+    window.toggleDockIcon = function(val) {
+      state.showDockIcon = val;
+      renderAll();
+    };
+
+    window.toggleRule = function(id, enabled) {
+      const r = state.rules.find(x => x.id === id);
+      if (r) r.enabled = enabled;
+      renderSettings();
+    };
+
+    window.moveRule = function(idx, delta) {
+      const target = idx + delta;
+      if (target < 0 || target >= state.rules.length) return;
+      const [moved] = state.rules.splice(idx, 1);
+      state.rules.splice(target, 0, moved);
+      renderSettings();
+    };
+
+    window.deleteRule = function(id) {
+      state.rules = state.rules.filter(r => r.id !== id);
+      renderSettings();
+    };
+
+    window.resetDefaultRules = function() {
+      state.rules = [
+        { id: 'r1', name: 'Project Keywords Router', enabled: true, matchType: 'keywords', pattern: 'Invoice, ClientA, Design', destination: '~/Documents/Projects/<ProjectName>', minAgeHours: 0 },
+        { id: 'r2', name: 'Stray Desktop Cleanup (24h)', enabled: true, matchType: 'strayDesktop', pattern: '', destination: '~/Desktop/Desktop Archive/YYYY-MM/<Category>', minAgeHours: 24 },
+        { id: 'r3', name: 'Design Assets by Source Metadata', enabled: false, matchType: 'sourceMetadata', pattern: 'figma.com, utm_source=dribbble, unsplash.com', destination: '~/Documents/Projects/Design', minAgeHours: 0 },
+        { id: 'r4', name: 'Archives & Spreadsheets', enabled: false, matchType: 'fileExtensions', pattern: 'csv, xlsx, numbers', destination: '~/Documents/Spreadsheets', minAgeHours: 0 }
+      ];
+      renderSettings();
+    };
+
+    window.cycleArchivePath = function() {
+      const choices = [
+        '~/Pictures/Screenshots Archive',
+        '~/Documents/Archives/Screenshots',
+        '~/iCloud Drive/Screenshots Archive'
+      ];
+      const next = choices[(choices.indexOf(state.screenshotArchivePath) + 1) % choices.length];
+      state.screenshotArchivePath = next;
+      renderSettings();
+    };
+
+    window.archiveScreenshotsNow = function() {
+      const savedMB = 18;
+      state.totalReclaimedMB += savedMB;
+      state.screenshotArchiveResult = `Archived 6 screenshots into Screenshots-2026-12.zip • Saved ${savedMB} MB`;
+      state.desktopIcons = state.desktopIcons.filter(i => !i.name.startsWith('Screenshot'));
+      state.activities.unshift({
+        id: 'arch-' + Date.now(),
+        file: 'Screenshots-2026-12.zip',
+        icon: '🗜️',
+        rule: 'Screenshot Archiver',
+        time: 'Just now',
+        detail: `Archived 6 screenshots • Saved ${savedMB} MB`,
+        originalDir: '',
+        canUndo: false,
+        undone: false
+      });
+      state.statusBanner = `Archived 6 screenshots (saved ${savedMB} MB).`;
+      renderAll();
+    };
+
+    function showNotification(item) {
+      const stack = document.getElementById('notifStack');
+      if (document.getElementById('notif-' + item.id)) return;
+      const el = document.createElement('div');
+      el.className = 'macos-notification';
+      el.id = 'notif-' + item.id;
+      el.innerHTML = `
+        <div class="notif-top">
+          <div class="notif-app-icon">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
+              <path fill-rule="evenodd" d="M2.75 4.25C1.784 4.25 1 5.034 1 6v7.25C1 14.216 1.784 15 2.75 15h10.5c.966 0 1.75-.784 1.75-1.75V9.5a.75.75 0 0 0-1.5 0v3.75a.25.25 0 0 1-.25.25H2.75a.25.25 0 0 1-.25-.25V6a.25.25 0 0 1 .25-.25h3.073c.166 0 .325.066.442.183l.884.884c.398.398.938.621 1.501.621h1.1a.75.75 0 0 0 0-1.5h-1.1a.625.625 0 0 1-.442-.183l-.884-.884A2.125 2.125 0 0 0 5.823 4.25H2.75Z"/>
+              <path d="M13.75 1.5c.22 0 .412.152.462.366l.35 1.506 1.506.35a.475.475 0 0 1 0 .925l-1.506.35-.35 1.506a.475.475 0 0 1-.925 0l-.35-1.506-1.506-.35a.475.475 0 0 1 0-.925l1.506-.35.35-1.506a.475.475 0 0 1 .463-.366Z"/>
+            </svg>
+          </div>
+          <div class="notif-content">
+            <div class="notif-header">
+              <span class="notif-title">AgentTidy — Installer Cleanup</span>
+              <span class="notif-time">now</span>
+            </div>
+            <div class="notif-body">
+              Installed ${escapeHtml(item.appName)}. Move ${escapeHtml(item.installer)} (${formatSize(item.sizeMB)}) to Trash?
+            </div>
+          </div>
+        </div>
+        <div class="notif-actions">
+          <button class="btn btn-danger btn-sm" style="flex:1;" onclick="trashDMG('${item.id}')">Move to Trash</button>
+          <button class="btn btn-sm" style="flex:1;" onclick="keepDMG('${item.id}')">Keep</button>
+        </div>
+      `;
+      stack.prepend(el);
+    }
+
+    function removeNotification(id) {
+      const el = document.getElementById('notif-' + id);
+      if (el) el.remove();
+    }
+
+    window.showNotificationForPending = function() {
+      if (state.pendingDMGs.length === 0) {
+        simulateAppInstall();
+        return;
+      }
+      showNotification(state.pendingDMGs[0]);
+    };
+
+    function simulateAppInstall() {
+      if (!state.dmgEnabled) {
+        state.statusBanner = 'DMG installer detection is disabled in Settings.';
+        renderPopover();
+        return;
+      }
+      const next = sampleApps[sampleAppCursor % sampleApps.length];
+      sampleAppCursor++;
+      const item = { ...next, id: 'dmg-' + Date.now() };
+      if (item.sizeMB < state.dmgMinSizeMB) {
+        state.statusBanner = `Ignored ${item.installer} (${item.sizeMB} MB < ${state.dmgMinSizeMB} MB filter).`;
+        renderPopover();
+        return;
+      }
+      state.pendingDMGs.unshift(item);
+      state.popoverOpen = true;
+      showNotification(item);
+      renderAll();
+    }
+
+    function simulateFileDrop() {
+      const drop = sampleDrops[sampleDropCursor % sampleDrops.length];
+      sampleDropCursor++;
+
+      if (!state.isActive) {
+        state.statusBanner = `Paused — ignored arriving file ${drop.name}.`;
+        renderPopover();
+        return;
+      }
+
+      if (drop.partial) {
+        state.statusBanner = `Ignored partial download ${drop.name} (.crdownload) until complete.`;
+        renderPopover();
+        return;
+      }
+
+      state.statusBanner = `Debouncing 1.5s for ${drop.name} in ~/Downloads…`;
+      state.popoverOpen = true;
+      renderAll();
+
+      setTimeout(() => {
+        state.activities.unshift({
+          id: 'drop-' + Date.now(),
+          file: drop.name,
+          icon: drop.icon,
+          rule: 'Project Keywords Router',
+          time: 'Just now',
+          detail: `Moved to ~/Documents/Projects/${drop.keyword}`,
+          originalDir: '~/Downloads',
+          canUndo: true,
+          undone: false
+        });
+        state.statusBanner = `Sorted ${drop.name} → ~/Documents/Projects/${drop.keyword}`;
+        renderAll();
+      }, 900);
+    }
+
+    // Rule Editor Modal
+    window.openRuleModal = function(ruleId) {
+      state.editingRuleId = ruleId;
+      const existing = state.rules.find(r => r.id === ruleId);
+      document.getElementById('ruleModalTitle').textContent = existing ? 'Edit Sorting Rule' : 'Add Sorting Rule';
+      document.getElementById('ruleNameInput').value = existing ? existing.name : '';
+      document.getElementById('ruleMatchTypeInput').value = existing ? existing.matchType : 'keywords';
+      document.getElementById('rulePatternInput').value = existing ? existing.pattern : '';
+      document.getElementById('ruleDestInput').value = existing ? existing.destination : '~/Documents/Projects/<ProjectName>';
+      document.getElementById('ruleAgeInput').value = existing ? existing.minAgeHours : 0;
+      document.getElementById('ruleModalBackdrop').classList.add('open');
+    };
+
+    document.getElementById('cancelRuleModalBtn').addEventListener('click', () => {
+      document.getElementById('ruleModalBackdrop').classList.remove('open');
+    });
+
+    document.getElementById('saveRuleModalBtn').addEventListener('click', () => {
+      const name = document.getElementById('ruleNameInput').value.trim();
+      const matchType = document.getElementById('ruleMatchTypeInput').value;
+      const pattern = document.getElementById('rulePatternInput').value.trim();
+      const destination = document.getElementById('ruleDestInput').value.trim();
+      const minAgeHours = Math.max(0, Number(document.getElementById('ruleAgeInput').value) || 0);
+      if (!name || !destination) return;
+
+      if (state.editingRuleId) {
+        const idx = state.rules.findIndex(r => r.id === state.editingRuleId);
+        if (idx !== -1) {
+          state.rules[idx] = { ...state.rules[idx], name, matchType, pattern, destination, minAgeHours };
+        }
+      } else {
+        state.rules.push({
+          id: 'r-' + Date.now(),
+          name,
+          enabled: true,
+          matchType,
+          pattern,
+          destination,
+          minAgeHours
+        });
+      }
+      document.getElementById('ruleModalBackdrop').classList.remove('open');
+      renderSettings();
+    });
+
+    // Wire Global Event Listeners
+    document.getElementById('menuBarBtn').addEventListener('click', () => {
+      state.popoverOpen = !state.popoverOpen;
+      renderChrome();
+    });
+
+    document.getElementById('activeToggle').addEventListener('change', e => {
+      state.isActive = e.target.checked;
+      state.statusBanner = state.isActive
+        ? 'Background file watchers resumed (Downloads, Desktop, Applications).'
+        : 'Monitoring paused. Automatic sorting is suspended.';
+      renderAll();
+    });
+
+    document.getElementById('runCleanupBtn').addEventListener('click', () => {
+      if (state.isRunningCleanup) return;
+      state.isRunningCleanup = true;
+      renderChrome();
+      setTimeout(() => {
+        state.isRunningCleanup = false;
+        state.totalReclaimedMB += 24;
+        state.activities.unshift({
+          id: 'sweep-' + Date.now(),
+          file: 'Draft_Notes.pdf',
+          icon: '📄',
+          rule: 'Stray Desktop Cleanup (24h)',
+          time: 'Just now',
+          detail: 'Moved to ~/Desktop/Desktop Archive/2026-12/Documents',
+          originalDir: '~/Desktop',
+          canUndo: true,
+          undone: false
+        });
+        state.desktopIcons = state.desktopIcons.filter(i => i.name !== 'Draft_Notes.pdf');
+        state.statusBanner = 'Cleanup complete: sorted 1 file, verified monthly screenshot archive.';
+        renderAll();
+      }, 650);
+    });
+
+    document.getElementById('openSettingsBtn').addEventListener('click', () => {
+      state.settingsOpen = true;
+      renderAll();
+    });
+
+    document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+      state.settingsOpen = false;
+      renderChrome();
+    });
+
+    document.getElementById('quitBtn').addEventListener('click', () => {
+      state.popoverOpen = false;
+      state.settingsOpen = false;
+      renderChrome();
+    });
+
+    document.querySelectorAll('.settings-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.activeTab = btn.dataset.tab;
+        renderAll();
+      });
+    });
+
+    document.getElementById('simInstallBtn').addEventListener('click', simulateAppInstall);
+    document.getElementById('simDropBtn').addEventListener('click', simulateFileDrop);
+    document.getElementById('simNotifBtn').addEventListener('click', () => window.showNotificationForPending());
+    document.getElementById('simThemeBtn').addEventListener('click', () => {
+      document.body.classList.toggle('dark');
+      const isDark = document.body.classList.contains('dark');
+      document.getElementById('simThemeBtn').textContent = isDark ? '☀️ Light Mode' : '🌗 Dark Mode';
+    });
+    document.getElementById('simToggleSettingsBtn').addEventListener('click', () => {
+      state.settingsOpen = !state.settingsOpen;
+      renderAll();
+    });
+
+    // Apply URL Params for Themes / Screenshot Modes
+    if (params.get('theme') === 'dark') {
+      document.body.classList.add('dark');
+      document.getElementById('simThemeBtn').textContent = '☀️ Light Mode';
+    }
+    if (params.get('clean') === '1') {
+      document.body.classList.add('clean-mode');
+    }
+
+    renderAll();
+
+    if (params.get('notif') === '1' && state.pendingDMGs.length > 0) {
+      showNotification(state.pendingDMGs[0]);
+    }
+  </script>
+</body>
+</html>

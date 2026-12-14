@@ -2,6 +2,30 @@
 
 **AgentTidy** is a lightweight, native macOS 14.0+ (Sonoma and later) menu bar utility built with **Swift 5.10+ and SwiftUI** that keeps `~/Downloads`, `~/Desktop`, and `/Applications` clean automatically.
 
+## Interactive Preview
+
+Open [docs/index.html](docs/index.html) locally in any browser to explore an interactive macOS Sonoma preview of the Menu Bar popover, actionable DMG cleanup notifications, Undo History, Light/Dark modes, and all four Settings tabs.
+
+## Screenshots
+
+### Menu Bar Popover & Actionable DMG Notification
+![AgentTidy Menu Bar Popover and macOS Installer Cleanup Notification](docs/screenshots/menubar-popover.png)
+
+### Dark Mode Overview (Menu Bar Popover & Sorting Rules)
+![AgentTidy Dark Mode Overview](docs/screenshots/dark-mode-overview.png)
+
+### Settings Window
+
+| Folders & Access (`NSOpenPanel` Bookmarks + Login Item) | Project & File Sorting Rules |
+| :---: | :---: |
+| ![Folders and Access Settings](docs/screenshots/settings-folders.png) | ![Sorting Rules Settings](docs/screenshots/settings-rules.png) |
+
+| Monthly Screenshot Archiver (`/usr/bin/ditto`) | Smart Post-Install DMG Cleanup |
+| :---: | :---: |
+| ![Screenshot Archiver Settings](docs/screenshots/settings-screenshots.png) | ![DMG Cleanup Settings](docs/screenshots/settings-dmg.png) |
+
+---
+
 ## Key Features
 
 - **Menu Bar Utility (`MenuBarExtra` `.window` style, `LSUIElement = YES`):**
