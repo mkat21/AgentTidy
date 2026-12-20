@@ -9,8 +9,14 @@ struct MountedVolumeInfo: Equatable, Sendable {
     let mountedAt: Date
 }
 
-/// Monitors `/Applications` for newly installed `.app` bundles and cross-references `~/Downloads`
-/// and mounted disk images to suggest trashing matching `.dmg`/`.pkg` installers.
+/// A search location (Downloads or Desktop) scanned for `.dmg`/`.pkg` installers of installed apps.
+struct InstallerSearchLocation: Equatable, Sendable {
+    let kind: WatchedFolderKind
+    let url: URL
+}
+
+/// Monitors `/Applications` (and `~/Applications`) for installed `.app` bundles and cross-references
+/// `~/Downloads` AND `~/Desktop` (plus mounted disk images) to detect and trash matching `.dmg`/`.pkg` installers.
 final class DMGCleanupMonitor: @unchecked Sendable {
     private let fileManager: FileManager
     private let queue = DispatchQueue(label: "com.agenttidy.dmg.monitor", qos: .utility)
@@ -29,10 +35,10 @@ final class DMGCleanupMonitor: @unchecked Sendable {
         stopObservingWorkspace()
     }
 
-    /// Captures the initial baseline of `/Applications` and starts listening to disk mount/unmount notifications.
+    /// Captures the initial baseline of installed `.app` bundles and starts listening to disk mount/unmount notifications.
     func start(applicationsURL: URL) {
         queue.sync {
-            knownApps = snapshotApps(in: applicationsURL)
+            knownApps = snapshotInstalledApps(primaryApplicationsURL: applicationsURL)
             refreshMountedDiskImages()
         }
         startObservingWorkspace()
@@ -58,17 +64,24 @@ final class DMGCleanupMonitor: @unchecked Sendable {
         }
     }
 
-    /// Diffs `/Applications` against the last known snapshot and matches any newly added `.app` bundles
-    /// against `.dmg`/`.pkg` installers in `downloadsURL` and currently mounted disk images.
+    /// Clears dismissed installer paths (e.g., when the user explicitly triggers a fresh manual scan).
+    func clearDismissed() {
+        queue.async { [weak self] in
+            self?.dismissedInstallerPaths.removeAll()
+        }
+    }
+
+    /// Diffs installed `.app` bundles against the last known snapshot and matches any newly added `.app` bundles
+    /// against `.dmg`/`.pkg` installers across `searchLocations` (`~/Downloads` and `~/Desktop`).
     func detectNewInstallerMatches(
         applicationsURL: URL,
-        downloadsURL: URL,
+        searchLocations: [InstallerSearchLocation],
         minimumFileSizeMB: Int,
         existingPendingPaths: Set<String>,
-        lookbackHours: Double = 72
+        lookbackHours: Double? = nil
     ) -> [PendingDMGCleanup] {
         queue.sync {
-            let currentApps = snapshotApps(in: applicationsURL)
+            let currentApps = snapshotInstalledApps(primaryApplicationsURL: applicationsURL)
             let newlyAddedPaths = currentApps.subtracting(knownApps)
             knownApps = currentApps
 
@@ -78,71 +91,46 @@ final class DMGCleanupMonitor: @unchecked Sendable {
 
             refreshMountedDiskImages()
             let minBytes = Int64(max(0, minimumFileSizeMB)) * 1_000_000
+            let installedApps = buildInstalledAppCatalog(from: newlyAddedPaths)
 
-            var results: [PendingDMGCleanup] = []
-            for appPath in newlyAddedPaths {
-                let appURL = URL(fileURLWithPath: appPath)
-                let appNames = extractAppNames(from: appURL)
-                let displayName = appNames.first ?? appURL.deletingPathExtension().lastPathComponent
-
-                if let match = findBestInstallerMatch(
-                    appNames: appNames,
-                    appDisplayName: displayName,
-                    appBundlePath: appPath,
-                    downloadsURL: downloadsURL,
-                    minBytes: minBytes,
-                    existingPendingPaths: existingPendingPaths,
-                    lookbackHours: lookbackHours
-                ) {
-                    results.append(match)
-                }
-            }
-            return results
+            return matchInstallers(
+                in: searchLocations,
+                against: installedApps,
+                minBytes: minBytes,
+                existingPendingPaths: existingPendingPaths,
+                lookbackHours: lookbackHours,
+                includeDismissed: false
+            )
         }
     }
 
-    /// Manual scan option used by "Run Cleanup Now" to match recently installed apps (within 24h)
-    /// against still-present installers in `~/Downloads`.
-    func scanRecentInstalls(
+    /// Scans `~/Downloads` and `~/Desktop` for ALL `.dmg` / `.pkg` / `.mpkg` files whose corresponding app
+    /// is currently installed in `/Applications` or `~/Applications` (regardless of install or download age).
+    func scanInstalledAppInstallers(
         applicationsURL: URL,
-        downloadsURL: URL,
+        searchLocations: [InstallerSearchLocation],
         minimumFileSizeMB: Int,
         existingPendingPaths: Set<String>,
-        recentAppHours: Double = 24
+        includeDismissed: Bool = false
     ) -> [PendingDMGCleanup] {
         queue.sync {
             refreshMountedDiskImages()
             let minBytes = Int64(max(0, minimumFileSizeMB)) * 1_000_000
-            let now = Date()
 
-            let apps = snapshotApps(in: applicationsURL)
-            knownApps.formUnion(apps)
+            let allApps = snapshotInstalledApps(primaryApplicationsURL: applicationsURL)
+            knownApps.formUnion(allApps)
 
-            var results: [PendingDMGCleanup] = []
-            var claimedInstallers = existingPendingPaths
+            guard !allApps.isEmpty else { return [] }
+            let installedApps = buildInstalledAppCatalog(from: allApps)
 
-            for appPath in apps {
-                let appURL = URL(fileURLWithPath: appPath)
-                let ageHours = PathHelpers.fileAgeHours(at: appURL, now: now)
-                guard ageHours <= recentAppHours else { continue }
-
-                let appNames = extractAppNames(from: appURL)
-                let displayName = appNames.first ?? appURL.deletingPathExtension().lastPathComponent
-
-                if let match = findBestInstallerMatch(
-                    appNames: appNames,
-                    appDisplayName: displayName,
-                    appBundlePath: appPath,
-                    downloadsURL: downloadsURL,
-                    minBytes: minBytes,
-                    existingPendingPaths: claimedInstallers,
-                    lookbackHours: 72
-                ) {
-                    claimedInstallers.insert(match.installerPath)
-                    results.append(match)
-                }
-            }
-            return results
+            return matchInstallers(
+                in: searchLocations,
+                against: installedApps,
+                minBytes: minBytes,
+                existingPendingPaths: existingPendingPaths,
+                lookbackHours: nil,
+                includeDismissed: includeDismissed
+            )
         }
     }
 
@@ -282,22 +270,50 @@ final class DMGCleanupMonitor: @unchecked Sendable {
         }
     }
 
-    // MARK: - App & Installer Matching
+    // MARK: - App Catalog & Installer Matching
 
-    private func snapshotApps(in applicationsURL: URL) -> Set<String> {
-        guard let contents = try? fileManager.contentsOfDirectory(
-            at: applicationsURL,
-            includingPropertiesForKeys: nil,
-            options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
-        ) else {
-            return []
+    private struct InstalledAppEntry {
+        let bundlePath: String
+        let displayName: String
+        let names: [String]
+    }
+
+    /// Snapshots `.app` bundles from both the configured Applications folder (usually `/Applications`)
+    /// and the user's `~/Applications` folder when running against standard system Applications.
+    private func snapshotInstalledApps(primaryApplicationsURL: URL) -> Set<String> {
+        var directories: [URL] = [primaryApplicationsURL]
+
+        // Also include ~/Applications when monitoring standard /Applications.
+        if primaryApplicationsURL.standardizedFileURL.path == "/Applications" {
+            let userApps = fileManager.homeDirectoryForCurrentUser.appendingPathComponent("Applications", isDirectory: true)
+            if fileManager.fileExists(atPath: userApps.path) {
+                directories.append(userApps)
+            }
         }
 
-        return Set(
-            contents
-                .filter { $0.pathExtension.lowercased() == "app" }
-                .map { $0.standardizedFileURL.path }
-        )
+        var discovered: Set<String> = []
+        for dir in directories {
+            guard let contents = try? fileManager.contentsOfDirectory(
+                at: dir,
+                includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
+            ) else {
+                continue
+            }
+            for item in contents where item.pathExtension.lowercased() == "app" {
+                discovered.insert(item.standardizedFileURL.path)
+            }
+        }
+        return discovered
+    }
+
+    private func buildInstalledAppCatalog(from appPaths: Set<String>) -> [InstalledAppEntry] {
+        appPaths.map { path in
+            let appURL = URL(fileURLWithPath: path)
+            let names = extractAppNames(from: appURL)
+            let displayName = names.first ?? appURL.deletingPathExtension().lastPathComponent
+            return InstalledAppEntry(bundlePath: path, displayName: displayName, names: names)
+        }
     }
 
     private func extractAppNames(from appURL: URL) -> [String] {
@@ -318,22 +334,17 @@ final class DMGCleanupMonitor: @unchecked Sendable {
         return names
     }
 
-    private func findBestInstallerMatch(
-        appNames: [String],
-        appDisplayName: String,
-        appBundlePath: String,
-        downloadsURL: URL,
+    /// Installer-first matcher: checks every `.dmg` / `.pkg` / `.mpkg` across `searchLocations`
+    /// (`~/Downloads` and `~/Desktop`) against all installed `.app` bundles.
+    private func matchInstallers(
+        in searchLocations: [InstallerSearchLocation],
+        against installedApps: [InstalledAppEntry],
         minBytes: Int64,
         existingPendingPaths: Set<String>,
-        lookbackHours: Double
-    ) -> PendingDMGCleanup? {
-        guard let contents = try? fileManager.contentsOfDirectory(
-            at: downloadsURL,
-            includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey, .addedToDirectoryDateKey],
-            options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
-        ) else {
-            return nil
-        }
+        lookbackHours: Double?,
+        includeDismissed: Bool
+    ) -> [PendingDMGCleanup] {
+        guard !installedApps.isEmpty else { return [] }
 
         let installerExtensions: Set<String> = ["dmg", "pkg", "mpkg"]
         let now = Date()
@@ -346,53 +357,83 @@ final class DMGCleanupMonitor: @unchecked Sendable {
             }
         }
 
-        var bestCandidate: PendingDMGCleanup?
-        var bestScore = 0.0
+        var seenInstallerPaths = existingPendingPaths
+        var results: [PendingDMGCleanup] = []
 
-        for fileURL in contents {
-            guard installerExtensions.contains(fileURL.pathExtension.lowercased()) else { continue }
-            guard !PathHelpers.isPartialOrIgnoredFile(fileURL) else { continue }
-
-            let standardizedPath = fileURL.standardizedFileURL.path
-            if existingPendingPaths.contains(standardizedPath) || dismissedInstallerPaths.contains(standardizedPath) {
+        for location in searchLocations {
+            guard let contents = try? fileManager.contentsOfDirectory(
+                at: location.url,
+                includingPropertiesForKeys: [
+                    .isRegularFileKey,
+                    .fileSizeKey,
+                    .contentModificationDateKey,
+                    .addedToDirectoryDateKey
+                ],
+                options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
+            ) else {
                 continue
             }
 
-            let size = PathHelpers.fileSize(at: fileURL)
-            guard size >= minBytes else { continue }
+            for fileURL in contents {
+                guard installerExtensions.contains(fileURL.pathExtension.lowercased()) else { continue }
+                guard !PathHelpers.isPartialOrIgnoredFile(fileURL) else { continue }
 
-            let ageHours = PathHelpers.fileAgeHours(at: fileURL, now: now)
-            guard ageHours <= lookbackHours else { continue }
+                let standardizedPath = fileURL.standardizedFileURL.path
+                if seenInstallerPaths.contains(standardizedPath) {
+                    continue
+                }
+                if !includeDismissed && dismissedInstallerPaths.contains(standardizedPath) {
+                    continue
+                }
 
-            let mountedInfo = mountedByImagePath[standardizedPath]
-            var score = FuzzyMatcher.matchScore(
-                appNames: appNames,
-                installerName: fileURL.lastPathComponent,
-                volumeName: mountedInfo?.volumeName
-            )
+                let size = PathHelpers.fileSize(at: fileURL)
+                guard size >= minBytes else { continue }
 
-            // Boost confidence if this exact `.dmg` is currently mounted as a volume.
-            if mountedInfo != nil && score >= 0.45 {
-                score = min(1.0, score + 0.15)
-            }
+                if let lookbackHours {
+                    let ageHours = PathHelpers.fileAgeHours(at: fileURL, now: now)
+                    guard ageHours <= lookbackHours else { continue }
+                }
 
-            // Require a meaningful fuzzy similarity score to prevent false positives.
-            guard score >= 0.58 else { continue }
+                let mountedInfo = mountedByImagePath[standardizedPath]
 
-            if score > bestScore {
-                bestScore = score
-                bestCandidate = PendingDMGCleanup(
-                    appName: appDisplayName,
-                    appBundlePath: appBundlePath,
+                var bestApp: InstalledAppEntry?
+                var bestScore = 0.0
+
+                for app in installedApps {
+                    var score = FuzzyMatcher.matchScore(
+                        appNames: app.names,
+                        installerName: fileURL.lastPathComponent,
+                        volumeName: mountedInfo?.volumeName
+                    )
+
+                    // Boost confidence if this exact `.dmg` is currently mounted as a volume.
+                    if mountedInfo != nil && score >= 0.45 {
+                        score = min(1.0, score + 0.15)
+                    }
+
+                    if score > bestScore {
+                        bestScore = score
+                        bestApp = app
+                    }
+                }
+
+                // Require a high-confidence match to prevent false positives.
+                guard let matchedApp = bestApp, bestScore >= 0.65 else { continue }
+
+                seenInstallerPaths.insert(standardizedPath)
+                results.append(PendingDMGCleanup(
+                    appName: matchedApp.displayName,
+                    appBundlePath: matchedApp.bundlePath,
                     installerPath: standardizedPath,
                     installerSizeBytes: size,
+                    sourceFolder: location.kind,
                     mountedVolumePath: mountedInfo?.volumeURL.path,
-                    matchScore: score,
+                    matchScore: bestScore,
                     detectedAt: now
-                )
+                ))
             }
         }
 
-        return bestCandidate
+        return results.sorted { $0.installerSizeBytes > $1.installerSizeBytes }
     }
 }

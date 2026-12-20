@@ -70,14 +70,16 @@ enum FuzzyMatcher {
                     continue
                 }
 
-                // Strong containment (e.g. "slack" inside "slackdesktop" or "vscode" / "visualstudiocode")
-                if candJoined.contains(appJoined) || appJoined.contains(candJoined) {
-                    let ratio = Double(min(appJoined.count, candJoined.count)) / Double(max(appJoined.count, candJoined.count))
-                    bestScore = max(bestScore, 0.72 + 0.25 * ratio)
+                // Strong containment — guard against short-string false positives (e.g., "arc" inside "archiveutility")
+                let minLen = min(appJoined.count, candJoined.count)
+                let maxLen = max(appJoined.count, candJoined.count)
+                let lengthRatio = Double(minLen) / Double(maxLen)
+                if minLen >= 4 && lengthRatio >= 0.45 && (candJoined.contains(appJoined) || appJoined.contains(candJoined)) {
+                    bestScore = max(bestScore, 0.72 + 0.25 * lengthRatio)
                 }
 
                 // Acronym match (e.g., "Visual Studio Code" -> "vsc" in "VSCode-darwin-universal")
-                if appAcronym.count >= 3 && candJoined.contains(appAcronym) {
+                if appAcronym.count >= 3 && candJoined.contains(appAcronym) && candJoined.count <= appAcronym.count + 6 {
                     bestScore = max(bestScore, 0.80)
                 }
 
@@ -89,9 +91,12 @@ enum FuzzyMatcher {
                 for aTok in appSet {
                     if candSet.contains(aTok) {
                         matchedCount += 1.0
-                    } else if candSet.contains(where: { $0.hasPrefix(aTok) || aTok.hasPrefix($0) }) {
-                        matchedCount += 0.8
-                    } else if let bestEdit = candSet.map({ normalizedLevenshteinSimilarity(aTok, $0) }).max(), bestEdit >= 0.75 {
+                    } else if aTok.count >= 4,
+                              candSet.contains(where: { ($0.hasPrefix(aTok) || aTok.hasPrefix($0)) && min($0.count, aTok.count) >= 4 }) {
+                        matchedCount += 0.75
+                    } else if aTok.count >= 4,
+                              let bestEdit = candSet.map({ normalizedLevenshteinSimilarity(aTok, $0) }).max(),
+                              bestEdit >= 0.80 {
                         matchedCount += bestEdit
                     }
                 }
@@ -103,7 +108,7 @@ enum FuzzyMatcher {
                 // Direct whole-string Levenshtein fallback
                 let editSim = normalizedLevenshteinSimilarity(appJoined, candJoined)
 
-                bestScore = max(bestScore, f1, recall * 0.88, editSim * 0.90)
+                bestScore = max(bestScore, f1, editSim * 0.90)
             }
         }
 

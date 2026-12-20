@@ -2,29 +2,54 @@ import AppKit
 import SwiftUI
 import UserNotifications
 
-/// Tab 4: Smart post-install `.dmg` & `.pkg` installer cleanup preferences.
+/// Tab 4: Smart `.dmg` & `.pkg` installer cleanup preferences for Downloads and Desktop.
 struct DMGCleanupSettingsView: View {
     @EnvironmentObject private var appState: AppState
 
+    @State private var isScanningDMGs = false
+    @State private var scanResultText: String?
+
     var body: some View {
         Form {
-            Section("Post-Install Installer Detection") {
+            Section("Installed App Installer Cleanup") {
                 Toggle(isOn: $appState.dmgDetectionEnabled) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Detect Newly Installed Apps")
-                        Text("Monitors /Applications for newly added .app bundles and matches them against .dmg and .pkg installers in Downloads.")
+                        Text("Detect Installers for Installed Apps")
+                        Text("Matches .dmg and .pkg files against apps installed in /Applications and ~/Applications.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                 }
 
+                Toggle(isOn: $appState.dmgScanDownloads) {
+                    Label("Scan ~/Downloads", systemImage: "arrow.down.circle")
+                }
+                .disabled(!appState.dmgDetectionEnabled)
+
+                Toggle(isOn: $appState.dmgScanDesktop) {
+                    Label("Scan ~/Desktop", systemImage: "menubar.dock.rectangle")
+                }
+                .disabled(!appState.dmgDetectionEnabled)
+
+                Toggle(isOn: $appState.dmgAutoTrashOnCleanup) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Auto-Remove Matched Installers on Cleanup")
+                        Text("Automatically move .dmg/.pkg files of installed apps from Downloads & Desktop to Trash when running cleanup.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .disabled(!appState.dmgDetectionEnabled)
+            }
+
+            Section("Filters & Disk Images") {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text("Minimum Installer Size Filter")
                         Spacer()
                         Text(appState.dmgMinFileSizeMB == 0 ? "Any Size" : "> \(appState.dmgMinFileSizeMB) MB")
                             .font(.headline.monospacedDigit())
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(appState.accentPalette.color)
                     }
 
                     Slider(
@@ -38,9 +63,9 @@ struct DMGCleanupSettingsView: View {
                     .disabled(!appState.dmgDetectionEnabled)
 
                     HStack {
-                        Text("0 MB")
+                        Text("0 MB (All)")
                         Spacer()
-                        Text("20 MB (Default)")
+                        Text("20 MB")
                         Spacer()
                         Text("250 MB")
                         Spacer()
@@ -61,7 +86,34 @@ struct DMGCleanupSettingsView: View {
                 .disabled(!appState.dmgDetectionEnabled)
             }
 
-            Section("Actionable macOS Notifications") {
+            Section("Run Now & Notifications") {
+                HStack {
+                    Button {
+                        runDMGCleanupNow()
+                    } label: {
+                        HStack(spacing: 6) {
+                            if isScanningDMGs {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Image(systemName: "trash.slash.fill")
+                            }
+                            Text(isScanningDMGs ? "Scanning..." : "Clean Installed App DMGs Now")
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isScanningDMGs || !appState.dmgDetectionEnabled || (!appState.dmgScanDownloads && !appState.dmgScanDesktop))
+
+                    Spacer()
+
+                    if let scanResultText {
+                        Text(scanResultText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                }
+
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Notification Permission")
@@ -95,6 +147,24 @@ struct DMGCleanupSettingsView: View {
         .formStyle(.grouped)
         .onAppear {
             appState.notificationManager.refreshAuthorizationStatus()
+        }
+    }
+
+    private func runDMGCleanupNow() {
+        isScanningDMGs = true
+        scanResultText = nil
+        Task {
+            let result = await appState.cleanInstalledAppDMGsNow()
+            isScanningDMGs = false
+            if let error = result.error {
+                scanResultText = "Error: \(error)"
+            } else if result.removedCount > 0 {
+                scanResultText = "Removed \(result.removedCount) installer\(result.removedCount == 1 ? "" : "s") • Saved \(PathHelpers.formatBytes(result.reclaimedBytes))"
+            } else if result.queuedCount > 0 {
+                scanResultText = "Found \(result.queuedCount) installer\(result.queuedCount == 1 ? "" : "s") ready in popover"
+            } else {
+                scanResultText = "No leftover .dmg/.pkg files for installed apps found."
+            }
         }
     }
 

@@ -49,8 +49,9 @@ Open [docs/index.html](docs/index.html) locally in any browser to test every vis
 - **Monthly Screenshot Archiver:**
   - Detects screenshots via Spotlight metadata (`kMDItemIsScreenCapture == 1`) and filename patterns (`Screenshot YYYY-MM-DD...`).
   - Compresses old screenshots into monthly `Screenshots-YYYY-MM.zip` archives via `/usr/bin/ditto -c -k --sequesterRsrc`, verifies archive integrity (`unzip -tqq`), and moves originals to Trash (`FileManager.default.trashItem`).
-- **Smart `.dmg` / `.pkg` Installer Cleanup Prompt:**
-  - Monitors `/Applications` for newly added `.app` bundles, cross-references `~/Downloads` and mounted disk images (`NSWorkspace.didMountNotification` / `didUnmountNotification` + `hdiutil info -plist`) using fuzzy token matching, and triggers actionable `UNUserNotificationCenter` prompts (**Move to Trash** / **Keep**) with optional auto-eject.
+- **Smart `.dmg` / `.pkg` Installer Cleanup (Downloads & Desktop):**
+  - Cross-references **both `~/Downloads` and `~/Desktop`** (plus mounted disk images via `NSWorkspace.didMountNotification` / `didUnmountNotification` and `hdiutil info -plist`) against installed `.app` bundles in `/Applications` and `~/Applications` using hardened fuzzy token matching.
+  - Supports **Auto-Remove Matched Installers on Cleanup** (automatically ejecting mounted volumes and moving `.dmg`/`.pkg` files of installed apps to Trash during cleanup), one-click **Trash All**, and actionable `UNUserNotificationCenter` prompts (**Move to Trash** / **Keep**).
 
 ## Building Locally on macOS
 

@@ -1,12 +1,13 @@
 import Foundation
 
-/// Represents a detected `.dmg` or `.pkg` installer matched to a newly installed `.app`.
+/// Represents a detected `.dmg` or `.pkg` installer matched to an installed `.app`.
 struct PendingDMGCleanup: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     let appName: String
     let appBundlePath: String
     let installerPath: String
     let installerSizeBytes: Int64
+    let sourceFolder: WatchedFolderKind
     let mountedVolumePath: String?
     let matchScore: Double
     let detectedAt: Date
@@ -17,6 +18,7 @@ struct PendingDMGCleanup: Identifiable, Codable, Equatable, Sendable {
         appBundlePath: String,
         installerPath: String,
         installerSizeBytes: Int64,
+        sourceFolder: WatchedFolderKind = .downloads,
         mountedVolumePath: String? = nil,
         matchScore: Double,
         detectedAt: Date = Date()
@@ -26,6 +28,7 @@ struct PendingDMGCleanup: Identifiable, Codable, Equatable, Sendable {
         self.appBundlePath = appBundlePath
         self.installerPath = installerPath
         self.installerSizeBytes = installerSizeBytes
+        self.sourceFolder = sourceFolder
         self.mountedVolumePath = mountedVolumePath
         self.matchScore = matchScore
         self.detectedAt = detectedAt
@@ -39,8 +42,12 @@ struct PendingDMGCleanup: Identifiable, Codable, Equatable, Sendable {
         PathHelpers.formatBytes(installerSizeBytes)
     }
 
+    var sourceFolderLabel: String {
+        sourceFolder.displayName
+    }
+
     var notificationBody: String {
-        "Installed \(appName). Move \(installerFileName) (\(formattedSize)) to Trash?"
+        "Installed \(appName). Move \(installerFileName) (\(formattedSize)) from \(sourceFolderLabel) to Trash?"
     }
 }
 

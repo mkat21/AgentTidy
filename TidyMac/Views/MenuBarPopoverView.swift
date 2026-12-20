@@ -184,11 +184,19 @@ struct MenuBarPopoverView: View {
 
     private var pendingCleanupsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
+            HStack(spacing: 6) {
                 Label("Pending Installer Cleanup", systemImage: "externaldrive.badge.minus")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(appState.accentPalette.color)
                 Spacer()
+                if appState.pendingDMGCleanups.count > 1 {
+                    Button("Trash All") {
+                        appState.trashAllPendingDMGs()
+                    }
+                    .buttonStyle(.link)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                }
                 Text("\(appState.pendingDMGCleanups.count)")
                     .font(.caption2.weight(.semibold))
                     .padding(.horizontal, 6)
@@ -206,9 +214,18 @@ struct MenuBarPopoverView: View {
                             .frame(width: 28, height: 28)
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Installed \(cleanup.appName)")
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
+                            HStack(spacing: 6) {
+                                Text("Installed \(cleanup.appName)")
+                                    .font(.subheadline.weight(.semibold))
+                                    .lineLimit(1)
+                                Spacer(minLength: 4)
+                                Text(cleanup.sourceFolderLabel)
+                                    .font(.caption2.weight(.medium))
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 1.5)
+                                    .background(Capsule().fill(Color.primary.opacity(0.08)))
+                                    .foregroundStyle(.secondary)
+                            }
                             Text("Move \(cleanup.installerFileName) (\(cleanup.formattedSize)) to Trash?")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)

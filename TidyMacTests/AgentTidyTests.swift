@@ -198,4 +198,77 @@ final class AgentTidyTests: XCTestCase {
         XCTAssertEqual(reloaded.glassIntensity, 1.0, accuracy: 0.001)
         XCTAssertEqual(reloaded.layoutDensity, .compact)
     }
+
+    // MARK: - Installed App DMG Cleanup (Downloads & Desktop)
+
+    func testFuzzyMatcherRejectsShortTokenFalsePositives() {
+        let arcFalseMatch = FuzzyMatcher.matchScore(
+            appNames: ["Arc"],
+            installerName: "ArchiveUtility-2.0.dmg",
+            volumeName: nil
+        )
+        XCTAssertLessThan(arcFalseMatch, 0.65)
+
+        let arcTrueMatch = FuzzyMatcher.matchScore(
+            appNames: ["Arc"],
+            installerName: "Arc-1.71.0-universal.dmg",
+            volumeName: nil
+        )
+        XCTAssertGreaterThanOrEqual(arcTrueMatch, 0.90)
+    }
+
+    func testDMGCleanupScansAndRemovesFromDownloadsAndDesktop() throws {
+        let appsDir = tempRoot.appendingPathComponent("Applications", isDirectory: true)
+        let downloadsDir = tempRoot.appendingPathComponent("Downloads", isDirectory: true)
+        let desktopDir = tempRoot.appendingPathComponent("Desktop", isDirectory: true)
+        try FileManager.default.createDirectory(at: appsDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: downloadsDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: desktopDir, withIntermediateDirectories: true)
+
+        // Create two installed .app bundles in Applications
+        let slackApp = appsDir.appendingPathComponent("Slack.app", isDirectory: true)
+        let tidyApp = appsDir.appendingPathComponent("TidyMac.app", isDirectory: true)
+        try FileManager.default.createDirectory(at: slackApp, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: tidyApp, withIntermediateDirectories: true)
+
+        // Place one installed-app DMG in Downloads, one on Desktop, and one uninstalled-app DMG on Desktop
+        let slackDMG = downloadsDir.appendingPathComponent("Slack-4.41.98-macOS.dmg")
+        let tidyDMG = desktopDir.appendingPathComponent("TidyMac.dmg")
+        let uninstalledDMG = desktopDir.appendingPathComponent("Blender-4.3-arm64.dmg")
+        try Data(repeating: 0x11, count: 2048).write(to: slackDMG)
+        try Data(repeating: 0x22, count: 1024).write(to: tidyDMG)
+        try Data(repeating: 0x33, count: 4096).write(to: uninstalledDMG)
+
+        let monitor = DMGCleanupMonitor()
+        let matches = monitor.scanInstalledAppInstallers(
+            applicationsURL: appsDir,
+            searchLocations: [
+                InstallerSearchLocation(kind: .downloads, url: downloadsDir),
+                InstallerSearchLocation(kind: .desktop, url: desktopDir)
+            ],
+            minimumFileSizeMB: 0,
+            existingPendingPaths: []
+        )
+
+        XCTAssertEqual(matches.count, 2)
+        let matchedNames = Set(matches.map(\.installerFileName))
+        XCTAssertTrue(matchedNames.contains("Slack-4.41.98-macOS.dmg"))
+        XCTAssertTrue(matchedNames.contains("TidyMac.dmg"))
+        XCTAssertFalse(matchedNames.contains("Blender-4.3-arm64.dmg"))
+
+        let desktopMatch = try XCTUnwrap(matches.first(where: { $0.installerFileName == "TidyMac.dmg" }))
+        XCTAssertEqual(desktopMatch.sourceFolder, .desktop)
+
+        let downloadsMatch = try XCTUnwrap(matches.first(where: { $0.installerFileName == "Slack-4.41.98-macOS.dmg" }))
+        XCTAssertEqual(downloadsMatch.sourceFolder, .downloads)
+
+        // Trash both matched installers and verify the uninstalled app's DMG remains untouched
+        for match in matches {
+            let reclaimed = try monitor.trashInstaller(match, autoEjectMountedImage: false)
+            XCTAssertGreaterThan(reclaimed, 0)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: slackDMG.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: tidyDMG.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: uninstalledDMG.path))
+    }
 }

@@ -1439,11 +1439,22 @@
       } else if (state.activeTab === 'dmg') {
         body.innerHTML = `
           <div>
-            <div class="form-section-title">Post-Install Installer Detection</div>
+            <div class="form-section-title">Installed App Installer Cleanup</div>
             <div class="form-group">
               <div class="form-row">
-                <div class="row-main"><div class="row-title">Detect Newly Installed Apps</div><div class="row-sub">Monitors /Applications for newly added .app bundles and fuzzy-matches .dmg/.pkg files in Downloads.</div></div>
+                <div class="row-main"><div class="row-title">Detect Installers for Installed Apps</div><div class="row-sub">Matches .dmg and .pkg files against apps installed in /Applications and ~/Applications.</div></div>
                 <label class="mac-switch"><input type="checkbox" ${state.dmgEnabled ? 'checked' : ''} onchange="state.dmgEnabled=this.checked; renderSettings();" /><span class="mac-switch-track"></span></label>
+              </div>
+              <div class="form-row">
+                <div class="row-main"><div class="row-title">Scan ~/Downloads &amp; ~/Desktop</div><div class="row-sub">Removes leftover .dmg/.pkg files of installed apps from both Downloads and Desktop.</div></div>
+                <div style="display:flex; gap:10px; align-items:center; font-size:12px;">
+                  <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${state.dmgScanDownloads !== false ? 'checked' : ''} onchange="state.dmgScanDownloads=this.checked; renderSettings();" style="accent-color:var(--accent);" /> Downloads</label>
+                  <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;"><input type="checkbox" ${state.dmgScanDesktop !== false ? 'checked' : ''} onchange="state.dmgScanDesktop=this.checked; renderSettings();" style="accent-color:var(--accent);" /> Desktop</label>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="row-main"><div class="row-title">Auto-Remove Matched Installers on Cleanup</div><div class="row-sub">Automatically move .dmg/.pkg files of installed apps from Downloads &amp; Desktop to Trash on cleanup.</div></div>
+                <label class="mac-switch"><input type="checkbox" ${state.dmgAutoTrash !== false ? 'checked' : ''} ${state.dmgEnabled ? '' : 'disabled'} onchange="state.dmgAutoTrash=this.checked; renderSettings();" /><span class="mac-switch-track"></span></label>
               </div>
               <div class="form-row-stack">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -1451,7 +1462,7 @@
                   <span style="font-size:14px; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums;">${state.dmgMinSizeMB === 0 ? 'Any Size' : '> ' + state.dmgMinSizeMB + ' MB'}</span>
                 </div>
                 <input type="range" min="0" max="500" step="5" value="${state.dmgMinSizeMB}" ${state.dmgEnabled ? '' : 'disabled'} oninput="state.dmgMinSizeMB=Number(this.value); renderSettings();" />
-                <div class="slider-ticks"><span>0 MB</span><span>20 MB (Default)</span><span>250 MB</span><span>500 MB</span></div>
+                <div class="slider-ticks"><span>0 MB (All)</span><span>20 MB</span><span>250 MB</span><span>500 MB</span></div>
               </div>
               <div class="form-row">
                 <div class="row-main"><div class="row-title">Auto-Eject Mounted Disk Images</div><div class="row-sub">Automatically unmount /Volumes disk images before moving the backing .dmg to Trash.</div></div>
@@ -1460,10 +1471,10 @@
             </div>
           </div>
           <div>
-            <div class="form-section-title">Actionable macOS Notifications</div>
+            <div class="form-section-title">Run Now &amp; Notifications</div>
             <div class="form-group">
               <div class="form-row">
-                <div class="row-main"><div class="row-title">Notification Permission</div><div class="row-sub">Actionable "Move to Trash" / "Keep" UNUserNotificationCenter alerts are active.</div></div>
+                <button class="btn btn-primary btn-sm" onclick="cleanAllDMGsNow()">🗑️ Clean Installed App DMGs Now</button>
                 <div style="display:flex; align-items:center; gap:8px;">
                   <span class="pill-badge pill-green">✓ Authorized</span>
                   <button class="btn btn-sm" onclick="showNotificationForPending()">Test Banner</button>
@@ -1501,8 +1512,26 @@
       const idx = state.pendingDMGs.findIndex(d => d.id === id);
       if (idx === -1) return;
       const item = state.pendingDMGs.splice(idx, 1)[0];
-      state.statusBanner = `Kept ${item.installer} in ~/Downloads.`;
+      state.statusBanner = `Kept ${item.installer}.`;
       removeNotification(id);
+      renderAll();
+    };
+    window.cleanAllDMGsNow = () => {
+      if (state.pendingDMGs.length === 0) {
+        state.statusBanner = 'No leftover .dmg/.pkg files for installed apps found in Downloads or Desktop.';
+        renderAll();
+        return;
+      }
+      const items = [...state.pendingDMGs];
+      let saved = 0;
+      items.forEach(item => {
+        saved += item.sizeMB;
+        removeNotification(item.id);
+        state.activities.unshift({ id: 'act-' + Date.now() + Math.random(), file: item.installer, icon: '🗑️', rule: `DMG Cleanup (${item.appName})`, time: 'Just now', detail: `Removed from Downloads/Desktop (${formatSize(item.sizeMB)})`, originalDir: '', canUndo: false, undone: false });
+      });
+      state.pendingDMGs = [];
+      state.totalReclaimedMB += saved;
+      state.statusBanner = `Removed ${items.length} installed-app installer${items.length === 1 ? '' : 's'} from Downloads & Desktop (${formatSize(saved)} reclaimed).`;
       renderAll();
     };
     window.undoActivity = id => {

@@ -101,6 +101,24 @@ final class AppState: ObservableObject {
         }
     }
 
+    @Published var dmgScanDownloads: Bool {
+        didSet {
+            userDefaults.set(dmgScanDownloads, forKey: Keys.dmgScanDownloads)
+        }
+    }
+
+    @Published var dmgScanDesktop: Bool {
+        didSet {
+            userDefaults.set(dmgScanDesktop, forKey: Keys.dmgScanDesktop)
+        }
+    }
+
+    @Published var dmgAutoTrashOnCleanup: Bool {
+        didSet {
+            userDefaults.set(dmgAutoTrashOnCleanup, forKey: Keys.dmgAutoTrashOnCleanup)
+        }
+    }
+
     // MARK: - Appearance & Style Settings
     @Published var appearanceTheme: AppearanceTheme {
         didSet {
@@ -145,6 +163,9 @@ final class AppState: ObservableObject {
         static let dmgDetectionEnabled = "AgentTidy.dmgDetectionEnabled"
         static let dmgMinFileSizeMB = "AgentTidy.dmgMinFileSizeMB"
         static let dmgAutoEjectMountedImages = "AgentTidy.dmgAutoEjectMountedImages"
+        static let dmgScanDownloads = "AgentTidy.dmgScanDownloads"
+        static let dmgScanDesktop = "AgentTidy.dmgScanDesktop"
+        static let dmgAutoTrashOnCleanup = "AgentTidy.dmgAutoTrashOnCleanup"
         static let appearanceTheme = "AgentTidy.appearanceTheme"
         static let accentPalette = "AgentTidy.accentPalette"
         static let glassIntensity = "AgentTidy.glassIntensity"
@@ -179,8 +200,11 @@ final class AppState: ObservableObject {
             ?? "~/Pictures/Screenshots Archive"
 
         self.dmgDetectionEnabled = userDefaults.object(forKey: Keys.dmgDetectionEnabled) as? Bool ?? true
-        self.dmgMinFileSizeMB = userDefaults.object(forKey: Keys.dmgMinFileSizeMB) as? Int ?? 20
+        self.dmgMinFileSizeMB = userDefaults.object(forKey: Keys.dmgMinFileSizeMB) as? Int ?? 0
         self.dmgAutoEjectMountedImages = userDefaults.object(forKey: Keys.dmgAutoEjectMountedImages) as? Bool ?? true
+        self.dmgScanDownloads = userDefaults.object(forKey: Keys.dmgScanDownloads) as? Bool ?? true
+        self.dmgScanDesktop = userDefaults.object(forKey: Keys.dmgScanDesktop) as? Bool ?? true
+        self.dmgAutoTrashOnCleanup = userDefaults.object(forKey: Keys.dmgAutoTrashOnCleanup) as? Bool ?? true
 
         if let rawTheme = userDefaults.string(forKey: Keys.appearanceTheme),
            let theme = AppearanceTheme(rawValue: rawTheme) {
@@ -219,7 +243,7 @@ final class AppState: ObservableObject {
         setupNotifications()
     }
 
-    /// Starts background monitoring, screenshot schedule, and Dock visibility policy.
+    /// Starts background monitoring, screenshot schedule, initial installed-app DMG scan, and Dock visibility policy.
     func startServices() {
         LaunchAtLoginManager.applyDockIconVisibility(showInDock: showDockIcon)
         notificationManager.configure()
@@ -227,6 +251,24 @@ final class AppState: ObservableObject {
         dmgMonitor.start(applicationsURL: bookmarkManager.url(for: .applications))
         updateMonitoringLifecycle()
         configureScreenshotSchedule()
+
+        if dmgDetectionEnabled {
+            Task { [weak self] in
+                await self?.refreshPendingInstalledAppDMGs(notify: false)
+            }
+        }
+    }
+
+    /// Active directories (`~/Downloads` and/or `~/Desktop`) scanned for `.dmg`/`.pkg` installers.
+    func activeDMGSearchLocations() -> [InstallerSearchLocation] {
+        var locations: [InstallerSearchLocation] = []
+        if dmgScanDownloads {
+            locations.append(InstallerSearchLocation(kind: .downloads, url: bookmarkManager.url(for: .downloads)))
+        }
+        if dmgScanDesktop {
+            locations.append(InstallerSearchLocation(kind: .desktop, url: bookmarkManager.url(for: .desktop)))
+        }
+        return locations
     }
 
     // MARK: - Monitoring Lifecycle
@@ -304,7 +346,8 @@ final class AppState: ObservableObject {
         case .applications:
             guard dmgDetectionEnabled else { return }
             let appsURL = folderURL
-            let downloadsURL = bookmarkManager.url(for: .downloads)
+            let searchLocations = activeDMGSearchLocations()
+            guard !searchLocations.isEmpty else { return }
             let minSizeMB = dmgMinFileSizeMB
             let existingPaths = Set(pendingDMGCleanups.map(\.installerPath))
             let monitor = dmgMonitor
@@ -313,30 +356,61 @@ final class AppState: ObservableObject {
                 let matches = await Task.detached(priority: .utility) {
                     monitor.detectNewInstallerMatches(
                         applicationsURL: appsURL,
-                        downloadsURL: downloadsURL,
+                        searchLocations: searchLocations,
                         minimumFileSizeMB: minSizeMB,
                         existingPendingPaths: existingPaths
                     )
                 }.value
                 guard !matches.isEmpty, let self else { return }
-                self.enqueueDMGCleanups(matches)
+                self.enqueueDMGCleanups(matches, notify: true)
             }
         }
     }
 
-    private func enqueueDMGCleanups(_ matches: [PendingDMGCleanup]) {
+    private func enqueueDMGCleanups(_ matches: [PendingDMGCleanup], notify: Bool = true) {
         for match in matches {
             guard !pendingDMGCleanups.contains(where: { $0.installerPath == match.installerPath }) else {
                 continue
             }
             pendingDMGCleanups.insert(match, at: 0)
-            notificationManager.postDMGCleanupNotification(for: match)
+            if notify {
+                notificationManager.postDMGCleanupNotification(for: match)
+            }
         }
     }
 
     // MARK: - User Actions
 
-    /// Runs a full cleanup sweep across Downloads, Desktop, Screenshots, and recent DMG installers.
+    /// Scans Downloads & Desktop for `.dmg`/`.pkg` installers of already-installed apps and populates pending prompts.
+    func refreshPendingInstalledAppDMGs(notify: Bool = false) async {
+        guard dmgDetectionEnabled else { return }
+        let searchLocations = activeDMGSearchLocations()
+        guard !searchLocations.isEmpty else { return }
+
+        let appsURL = bookmarkManager.url(for: .applications)
+        let minSizeMB = dmgMinFileSizeMB
+        let existingPaths = Set(pendingDMGCleanups.map(\.installerPath))
+        let monitor = dmgMonitor
+
+        let matches = await Task.detached(priority: .utility) {
+            monitor.scanInstalledAppInstallers(
+                applicationsURL: appsURL,
+                searchLocations: searchLocations,
+                minimumFileSizeMB: minSizeMB,
+                existingPendingPaths: existingPaths,
+                includeDismissed: false
+            )
+        }.value
+
+        // Drop any stale pending entries whose files were already removed externally.
+        pendingDMGCleanups.removeAll { !FileManager.default.fileExists(atPath: $0.installerPath) }
+        if !matches.isEmpty {
+            enqueueDMGCleanups(matches, notify: notify)
+        }
+    }
+
+    /// Runs a full cleanup sweep across installed-app DMG installers (Downloads & Desktop),
+    /// file sorting rules, and monthly screenshot archiving.
     func runCleanupNow() async {
         guard !isRunningCleanup else { return }
         isRunningCleanup = true
@@ -346,6 +420,7 @@ final class AppState: ObservableObject {
         let downloadsURL = bookmarkManager.url(for: .downloads)
         let desktopURL = bookmarkManager.url(for: .desktop)
         let applicationsURL = bookmarkManager.url(for: .applications)
+        let searchLocations = activeDMGSearchLocations()
         let rulesSnapshot = rules
         let skipScreenshots = screenshotArchivingEnabled
         let archiveEnabled = screenshotArchivingEnabled
@@ -353,13 +428,56 @@ final class AppState: ObservableObject {
         let ageDays = screenshotAgeDays
         let dmgEnabled = dmgDetectionEnabled
         let minSizeMB = dmgMinFileSizeMB
-        let existingPendingPaths = Set(pendingDMGCleanups.map(\.installerPath))
+        let autoTrashDMGs = dmgAutoTrashOnCleanup
+        let autoEject = dmgAutoEjectMountedImages
+        let currentPending = pendingDMGCleanups
 
         let engine = sorterEngine
         let archiver = screenshotArchiver
         let monitor = dmgMonitor
 
+        struct CleanupBatchResult: Sendable {
+            let trashedDMGs: [(PendingDMGCleanup, Int64)]
+            let queuedDMGs: [PendingDMGCleanup]
+            let dmgError: String?
+            let movedEntries: [ActivityEntry]
+            let screenshotSummary: ScreenshotArchiveSummary?
+        }
+
         let result = await Task.detached(priority: .userInitiated) {
+            var trashedDMGs: [(PendingDMGCleanup, Int64)] = []
+            var queuedDMGs: [PendingDMGCleanup] = []
+            var dmgError: String?
+
+            // 1. Scan & clean installed-app .dmg/.pkg installers from Downloads & Desktop first
+            //    so Desktop .dmg files are trashed instead of moved into Desktop Archive.
+            if dmgEnabled && !searchLocations.isEmpty {
+                let existingPaths = Set(currentPending.map(\.installerPath))
+                let newlyFound = monitor.scanInstalledAppInstallers(
+                    applicationsURL: applicationsURL,
+                    searchLocations: searchLocations,
+                    minimumFileSizeMB: minSizeMB,
+                    existingPendingPaths: existingPaths,
+                    includeDismissed: false
+                )
+
+                if autoTrashDMGs {
+                    let allToTrash = currentPending + newlyFound
+                    for item in allToTrash {
+                        do {
+                            let reclaimed = try monitor.trashInstaller(item, autoEjectMountedImage: autoEject)
+                            trashedDMGs.append((item, reclaimed))
+                        } catch {
+                            dmgError = "Could not trash \(item.installerFileName): \(error.localizedDescription)"
+                            queuedDMGs.append(item)
+                        }
+                    }
+                } else {
+                    queuedDMGs = newlyFound
+                }
+            }
+
+            // 2. Run sorting rules across Downloads & Desktop.
             var moved: [ActivityEntry] = []
             moved.append(contentsOf: engine.processFolder(
                 kind: .downloads,
@@ -374,6 +492,7 @@ final class AppState: ObservableObject {
                 skipScreenshots: skipScreenshots
             ))
 
+            // 3. Run monthly screenshot archiver if enabled.
             var screenshotSummary: ScreenshotArchiveSummary?
             if archiveEnabled {
                 screenshotSummary = archiver.archiveOldScreenshots(
@@ -383,27 +502,47 @@ final class AppState: ObservableObject {
                 )
             }
 
-            var dmgMatches: [PendingDMGCleanup] = []
-            if dmgEnabled {
-                dmgMatches = monitor.scanRecentInstalls(
-                    applicationsURL: applicationsURL,
-                    downloadsURL: downloadsURL,
-                    minimumFileSizeMB: minSizeMB,
-                    existingPendingPaths: existingPendingPaths
-                )
-            }
-
-            return (moved, screenshotSummary, dmgMatches)
+            return CleanupBatchResult(
+                trashedDMGs: trashedDMGs,
+                queuedDMGs: queuedDMGs,
+                dmgError: dmgError,
+                movedEntries: moved,
+                screenshotSummary: screenshotSummary
+            )
         }.value
 
-        let (movedEntries, screenshotSummary, dmgMatches) = result
+        var totalDMGBytes: Int64 = 0
+        for (cleanup, reclaimed) in result.trashedDMGs {
+            notificationManager.removeNotification(for: cleanup.id)
+            pendingDMGCleanups.removeAll { $0.id == cleanup.id || $0.installerPath == cleanup.installerPath }
+            totalBytesReclaimed += reclaimed
+            totalDMGBytes += reclaimed
+            undoStore.record(ActivityEntry(
+                originalPath: cleanup.installerPath,
+                newPath: "",
+                timestamp: Date(),
+                ruleName: "DMG Cleanup (\(cleanup.appName))",
+                actionType: .trashedInstaller,
+                fileSizeBytes: reclaimed,
+                isUndone: false,
+                detail: "Removed \(cleanup.installerFileName) from \(cleanup.sourceFolderLabel) (\(PathHelpers.formatBytes(reclaimed)))"
+            ))
+        }
 
-        for entry in movedEntries {
+        if !result.queuedDMGs.isEmpty {
+            enqueueDMGCleanups(result.queuedDMGs, notify: false)
+        }
+
+        if let dmgError = result.dmgError {
+            lastErrorBanner = dmgError
+        }
+
+        for entry in result.movedEntries {
             undoStore.record(entry)
         }
 
         var archivedCount = 0
-        if let summary = screenshotSummary {
+        if let summary = result.screenshotSummary {
             archivedCount = summary.archivedCount
             if summary.archivedCount > 0 {
                 recordScreenshotArchiveSummary(summary)
@@ -413,19 +552,21 @@ final class AppState: ObservableObject {
             }
         }
 
-        if !dmgMatches.isEmpty {
-            enqueueDMGCleanups(dmgMatches)
-        }
-
         var parts: [String] = []
-        if !movedEntries.isEmpty {
-            parts.append("sorted \(movedEntries.count) file\(movedEntries.count == 1 ? "" : "s")")
+        if !result.trashedDMGs.isEmpty {
+            let count = result.trashedDMGs.count
+            parts.append("removed \(count) installer\(count == 1 ? "" : "s") (\(PathHelpers.formatBytes(totalDMGBytes)))")
+        }
+        if !result.movedEntries.isEmpty {
+            let count = result.movedEntries.count
+            parts.append("sorted \(count) file\(count == 1 ? "" : "s")")
         }
         if archivedCount > 0 {
             parts.append("archived \(archivedCount) screenshot\(archivedCount == 1 ? "" : "s")")
         }
-        if !dmgMatches.isEmpty {
-            parts.append("found \(dmgMatches.count) installer\(dmgMatches.count == 1 ? "" : "s")")
+        if !autoTrashDMGs && !result.queuedDMGs.isEmpty {
+            let count = result.queuedDMGs.count
+            parts.append("found \(count) installer\(count == 1 ? "" : "s")")
         }
 
         if parts.isEmpty {
@@ -433,6 +574,90 @@ final class AppState: ObservableObject {
         } else {
             lastStatusBanner = "Cleanup complete: \(parts.joined(separator: ", "))."
         }
+    }
+
+    /// Scans Downloads & Desktop for installers of installed apps and either removes them to Trash
+    /// (when `dmgAutoTrashOnCleanup` is enabled) or queues them in the popover.
+    func cleanInstalledAppDMGsNow() async -> (removedCount: Int, reclaimedBytes: Int64, queuedCount: Int, error: String?) {
+        let searchLocations = activeDMGSearchLocations()
+        guard dmgDetectionEnabled, !searchLocations.isEmpty else {
+            return (0, 0, 0, nil)
+        }
+
+        let appsURL = bookmarkManager.url(for: .applications)
+        let minSizeMB = dmgMinFileSizeMB
+        let autoTrash = dmgAutoTrashOnCleanup
+        let autoEject = dmgAutoEjectMountedImages
+        let currentPending = pendingDMGCleanups
+        let monitor = dmgMonitor
+
+        struct DMGScanResult: Sendable {
+            let trashed: [(PendingDMGCleanup, Int64)]
+            let queued: [PendingDMGCleanup]
+            let error: String?
+        }
+
+        let scanResult = await Task.detached(priority: .userInitiated) {
+            let existingPaths = Set(currentPending.map(\.installerPath))
+            let newlyFound = monitor.scanInstalledAppInstallers(
+                applicationsURL: appsURL,
+                searchLocations: searchLocations,
+                minimumFileSizeMB: minSizeMB,
+                existingPendingPaths: existingPaths,
+                includeDismissed: true
+            )
+
+            if autoTrash {
+                var trashed: [(PendingDMGCleanup, Int64)] = []
+                var remaining: [PendingDMGCleanup] = []
+                var firstError: String?
+                for item in currentPending + newlyFound {
+                    do {
+                        let reclaimed = try monitor.trashInstaller(item, autoEjectMountedImage: autoEject)
+                        trashed.append((item, reclaimed))
+                    } catch {
+                        if firstError == nil {
+                            firstError = "Could not trash \(item.installerFileName): \(error.localizedDescription)"
+                        }
+                        remaining.append(item)
+                    }
+                }
+                return DMGScanResult(trashed: trashed, queued: remaining, error: firstError)
+            } else {
+                return DMGScanResult(trashed: [], queued: newlyFound, error: nil)
+            }
+        }.value
+
+        var totalBytes: Int64 = 0
+        for (cleanup, reclaimed) in scanResult.trashed {
+            notificationManager.removeNotification(for: cleanup.id)
+            pendingDMGCleanups.removeAll { $0.id == cleanup.id || $0.installerPath == cleanup.installerPath }
+            totalBytesReclaimed += reclaimed
+            totalBytes += reclaimed
+            undoStore.record(ActivityEntry(
+                originalPath: cleanup.installerPath,
+                newPath: "",
+                timestamp: Date(),
+                ruleName: "DMG Cleanup (\(cleanup.appName))",
+                actionType: .trashedInstaller,
+                fileSizeBytes: reclaimed,
+                isUndone: false,
+                detail: "Removed \(cleanup.installerFileName) from \(cleanup.sourceFolderLabel) (\(PathHelpers.formatBytes(reclaimed)))"
+            ))
+        }
+
+        if !scanResult.queued.isEmpty {
+            enqueueDMGCleanups(scanResult.queued, notify: false)
+        }
+
+        if let error = scanResult.error {
+            lastErrorBanner = error
+        } else if !scanResult.trashed.isEmpty {
+            lastStatusBanner = "Removed \(scanResult.trashed.count) installed-app installer\(scanResult.trashed.count == 1 ? "" : "s") (\(PathHelpers.formatBytes(totalBytes)) reclaimed)."
+            lastErrorBanner = nil
+        }
+
+        return (scanResult.trashed.count, totalBytes, scanResult.queued.count, scanResult.error)
     }
 
     /// Runs the screenshot archiver on demand from Settings Tab 3 or scheduled triggers.
@@ -509,13 +734,74 @@ final class AppState: ObservableObject {
                     actionType: .trashedInstaller,
                     fileSizeBytes: reclaimed,
                     isUndone: false,
-                    detail: "Moved \(cleanup.installerFileName) (\(PathHelpers.formatBytes(reclaimed))) to Trash"
+                    detail: "Removed \(cleanup.installerFileName) from \(cleanup.sourceFolderLabel) (\(PathHelpers.formatBytes(reclaimed)))"
                 )
                 self.undoStore.record(entry)
-                self.lastStatusBanner = "Moved \(cleanup.installerFileName) to Trash (\(PathHelpers.formatBytes(reclaimed)) reclaimed)."
+                self.lastStatusBanner = "Moved \(cleanup.installerFileName) from \(cleanup.sourceFolderLabel) to Trash (\(PathHelpers.formatBytes(reclaimed)) reclaimed)."
                 self.lastErrorBanner = nil
             } catch {
                 self?.lastErrorBanner = "Could not trash \(cleanup.installerFileName): \(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// Moves all currently pending `.dmg`/`.pkg` installers (from both Downloads and Desktop) to Trash.
+    func trashAllPendingDMGs() {
+        let items = pendingDMGCleanups
+        guard !items.isEmpty else { return }
+        let autoEject = dmgAutoEjectMountedImages
+        let monitor = dmgMonitor
+
+        for item in items {
+            notificationManager.removeNotification(for: item.id)
+        }
+
+        Task { [weak self] in
+            var removed: [(PendingDMGCleanup, Int64)] = []
+            var firstError: String?
+
+            let outcome = await Task.detached(priority: .userInitiated) { () -> ([(PendingDMGCleanup, Int64)], String?) in
+                var trashed: [(PendingDMGCleanup, Int64)] = []
+                var err: String?
+                for item in items {
+                    do {
+                        let bytes = try monitor.trashInstaller(item, autoEjectMountedImage: autoEject)
+                        trashed.append((item, bytes))
+                    } catch {
+                        if err == nil {
+                            err = "Could not trash \(item.installerFileName): \(error.localizedDescription)"
+                        }
+                    }
+                }
+                return (trashed, err)
+            }.value
+
+            removed = outcome.0
+            firstError = outcome.1
+
+            guard let self else { return }
+            var totalBytes: Int64 = 0
+            for (cleanup, reclaimed) in removed {
+                self.pendingDMGCleanups.removeAll { $0.id == cleanup.id }
+                self.totalBytesReclaimed += reclaimed
+                totalBytes += reclaimed
+                self.undoStore.record(ActivityEntry(
+                    originalPath: cleanup.installerPath,
+                    newPath: "",
+                    timestamp: Date(),
+                    ruleName: "DMG Cleanup (\(cleanup.appName))",
+                    actionType: .trashedInstaller,
+                    fileSizeBytes: reclaimed,
+                    isUndone: false,
+                    detail: "Removed \(cleanup.installerFileName) from \(cleanup.sourceFolderLabel) (\(PathHelpers.formatBytes(reclaimed)))"
+                ))
+            }
+
+            if let firstError {
+                self.lastErrorBanner = firstError
+            } else if !removed.isEmpty {
+                self.lastStatusBanner = "Moved \(removed.count) installer\(removed.count == 1 ? "" : "s") to Trash (\(PathHelpers.formatBytes(totalBytes)) reclaimed)."
+                self.lastErrorBanner = nil
             }
         }
     }
