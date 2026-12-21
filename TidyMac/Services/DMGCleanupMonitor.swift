@@ -456,9 +456,12 @@ final class DMGCleanupMonitor: @unchecked Sendable {
                 return exact
             }
             let volStem = volApp.deletingPathExtension().lastPathComponent.lowercased()
-            if let exactByName = installedApps.first(where: {
-                $0.names.contains(where: { $0.lowercased() == volStem })
-                || volNames.contains(where: { vn in $0.names.contains(where: { $0.lowercased() == vn.lowercased() }) })
+            let lowerVolNames = Set(volNames.map { $0.lowercased() })
+            if let exactByName = installedApps.first(where: { app in
+                app.names.contains(where: { name in
+                    let lower = name.lowercased()
+                    return lower == volStem || lowerVolNames.contains(lower)
+                })
             }) {
                 return exactByName
             }
