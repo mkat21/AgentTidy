@@ -46,9 +46,11 @@ final class AppState: ObservableObject {
     }
 
     @Published var pendingDMGCleanups: [PendingDMGCleanup] = []
+    @Published var lastDMGScanReport: DMGScanReport?
     @Published var isRunningCleanup: Bool = false
     @Published var lastStatusBanner: String?
     @Published var lastErrorBanner: String?
+    private var hasStartedServices: Bool = false
 
     // MARK: - Screenshot Archiver Settings
     @Published var screenshotArchivingEnabled: Bool {
@@ -200,6 +202,13 @@ final class AppState: ObservableObject {
             ?? "~/Pictures/Screenshots Archive"
 
         self.dmgDetectionEnabled = userDefaults.object(forKey: Keys.dmgDetectionEnabled) as? Bool ?? true
+        let migratedKey = "AgentTidy.migratedDMGMinSizeToZero_v2"
+        if !userDefaults.bool(forKey: migratedKey) {
+            userDefaults.set(true, forKey: migratedKey)
+            if let existingMin = userDefaults.object(forKey: Keys.dmgMinFileSizeMB) as? Int, existingMin == 20 {
+                userDefaults.set(0, forKey: Keys.dmgMinFileSizeMB)
+            }
+        }
         self.dmgMinFileSizeMB = userDefaults.object(forKey: Keys.dmgMinFileSizeMB) as? Int ?? 0
         self.dmgAutoEjectMountedImages = userDefaults.object(forKey: Keys.dmgAutoEjectMountedImages) as? Bool ?? true
         self.dmgScanDownloads = userDefaults.object(forKey: Keys.dmgScanDownloads) as? Bool ?? true
@@ -245,12 +254,15 @@ final class AppState: ObservableObject {
 
     /// Starts background monitoring, screenshot schedule, initial installed-app DMG scan, and Dock visibility policy.
     func startServices() {
-        LaunchAtLoginManager.applyDockIconVisibility(showInDock: showDockIcon)
-        notificationManager.configure()
-        notificationManager.requestAuthorization()
-        dmgMonitor.start(applicationsURL: bookmarkManager.url(for: .applications))
-        updateMonitoringLifecycle()
-        configureScreenshotSchedule()
+        if !hasStartedServices {
+            hasStartedServices = true
+            LaunchAtLoginManager.applyDockIconVisibility(showInDock: showDockIcon)
+            notificationManager.configure()
+            notificationManager.requestAuthorization()
+            dmgMonitor.start(applicationsURL: bookmarkManager.url(for: .applications))
+            updateMonitoringLifecycle()
+            configureScreenshotSchedule()
+        }
 
         if dmgDetectionEnabled {
             Task { [weak self] in
@@ -264,9 +276,11 @@ final class AppState: ObservableObject {
         var locations: [InstallerSearchLocation] = []
         if dmgScanDownloads {
             locations.append(InstallerSearchLocation(kind: .downloads, url: bookmarkManager.url(for: .downloads)))
+            locations.append(InstallerSearchLocation(kind: .downloads, url: WatchedFolderKind.downloads.defaultURL))
         }
         if dmgScanDesktop {
             locations.append(InstallerSearchLocation(kind: .desktop, url: bookmarkManager.url(for: .desktop)))
+            locations.append(InstallerSearchLocation(kind: .desktop, url: WatchedFolderKind.desktop.defaultURL))
         }
         return locations
     }
@@ -335,12 +349,17 @@ final class AppState: ObservableObject {
                         skipScreenshots: skipScreenshots
                     )
                 }.value
-                guard !entries.isEmpty, let self else { return }
-                for entry in entries {
-                    self.undoStore.record(entry)
+                guard let self else { return }
+                if !entries.isEmpty {
+                    for entry in entries {
+                        self.undoStore.record(entry)
+                    }
+                    self.lastStatusBanner = "Sorted \(entries.count) file\(entries.count == 1 ? "" : "s") from \(kind.displayName)."
+                    self.lastErrorBanner = nil
                 }
-                self.lastStatusBanner = "Sorted \(entries.count) file\(entries.count == 1 ? "" : "s") from \(kind.displayName)."
-                self.lastErrorBanner = nil
+                if self.dmgDetectionEnabled {
+                    await self.refreshPendingInstalledAppDMGs(notify: false)
+                }
             }
 
         case .applications:
@@ -392,8 +411,8 @@ final class AppState: ObservableObject {
         let existingPaths = Set(pendingDMGCleanups.map(\.installerPath))
         let monitor = dmgMonitor
 
-        let matches = await Task.detached(priority: .utility) {
-            monitor.scanInstalledAppInstallers(
+        let report = await Task.detached(priority: .utility) {
+            monitor.scanInstalledAppInstallersDetailed(
                 applicationsURL: appsURL,
                 searchLocations: searchLocations,
                 minimumFileSizeMB: minSizeMB,
@@ -402,10 +421,14 @@ final class AppState: ObservableObject {
             )
         }.value
 
+        lastDMGScanReport = report
         // Drop any stale pending entries whose files were already removed externally.
         pendingDMGCleanups.removeAll { !FileManager.default.fileExists(atPath: $0.installerPath) }
-        if !matches.isEmpty {
-            enqueueDMGCleanups(matches, notify: notify)
+        if !report.matches.isEmpty {
+            enqueueDMGCleanups(report.matches, notify: notify)
+        }
+        if let firstDirError = report.directoryErrors.first {
+            lastErrorBanner = firstDirError
         }
     }
 
@@ -437,6 +460,7 @@ final class AppState: ObservableObject {
         let monitor = dmgMonitor
 
         struct CleanupBatchResult: Sendable {
+            let scanReport: DMGScanReport?
             let trashedDMGs: [(PendingDMGCleanup, Int64)]
             let queuedDMGs: [PendingDMGCleanup]
             let dmgError: String?
@@ -445,6 +469,7 @@ final class AppState: ObservableObject {
         }
 
         let result = await Task.detached(priority: .userInitiated) {
+            var scanReport: DMGScanReport?
             var trashedDMGs: [(PendingDMGCleanup, Int64)] = []
             var queuedDMGs: [PendingDMGCleanup] = []
             var dmgError: String?
@@ -453,16 +478,20 @@ final class AppState: ObservableObject {
             //    so Desktop .dmg files are trashed instead of moved into Desktop Archive.
             if dmgEnabled && !searchLocations.isEmpty {
                 let existingPaths = Set(currentPending.map(\.installerPath))
-                let newlyFound = monitor.scanInstalledAppInstallers(
+                let report = monitor.scanInstalledAppInstallersDetailed(
                     applicationsURL: applicationsURL,
                     searchLocations: searchLocations,
                     minimumFileSizeMB: minSizeMB,
                     existingPendingPaths: existingPaths,
                     includeDismissed: false
                 )
+                scanReport = report
+                if let dirErr = report.directoryErrors.first {
+                    dmgError = dirErr
+                }
 
                 if autoTrashDMGs {
-                    let allToTrash = currentPending + newlyFound
+                    let allToTrash = currentPending + report.matches
                     for item in allToTrash {
                         do {
                             let reclaimed = try monitor.trashInstaller(item, autoEjectMountedImage: autoEject)
@@ -473,7 +502,7 @@ final class AppState: ObservableObject {
                         }
                     }
                 } else {
-                    queuedDMGs = newlyFound
+                    queuedDMGs = report.matches
                 }
             }
 
@@ -503,6 +532,7 @@ final class AppState: ObservableObject {
             }
 
             return CleanupBatchResult(
+                scanReport: scanReport,
                 trashedDMGs: trashedDMGs,
                 queuedDMGs: queuedDMGs,
                 dmgError: dmgError,
@@ -510,6 +540,10 @@ final class AppState: ObservableObject {
                 screenshotSummary: screenshotSummary
             )
         }.value
+
+        if let scanReport = result.scanReport {
+            lastDMGScanReport = scanReport
+        }
 
         var totalDMGBytes: Int64 = 0
         for (cleanup, reclaimed) in result.trashedDMGs {
@@ -592,6 +626,7 @@ final class AppState: ObservableObject {
         let monitor = dmgMonitor
 
         struct DMGScanResult: Sendable {
+            let report: DMGScanReport
             let trashed: [(PendingDMGCleanup, Int64)]
             let queued: [PendingDMGCleanup]
             let error: String?
@@ -599,7 +634,7 @@ final class AppState: ObservableObject {
 
         let scanResult = await Task.detached(priority: .userInitiated) {
             let existingPaths = Set(currentPending.map(\.installerPath))
-            let newlyFound = monitor.scanInstalledAppInstallers(
+            let report = monitor.scanInstalledAppInstallersDetailed(
                 applicationsURL: appsURL,
                 searchLocations: searchLocations,
                 minimumFileSizeMB: minSizeMB,
@@ -607,11 +642,12 @@ final class AppState: ObservableObject {
                 includeDismissed: true
             )
 
+            var firstError: String? = report.directoryErrors.first
+
             if autoTrash {
                 var trashed: [(PendingDMGCleanup, Int64)] = []
                 var remaining: [PendingDMGCleanup] = []
-                var firstError: String?
-                for item in currentPending + newlyFound {
+                for item in currentPending + report.matches {
                     do {
                         let reclaimed = try monitor.trashInstaller(item, autoEjectMountedImage: autoEject)
                         trashed.append((item, reclaimed))
@@ -622,11 +658,13 @@ final class AppState: ObservableObject {
                         remaining.append(item)
                     }
                 }
-                return DMGScanResult(trashed: trashed, queued: remaining, error: firstError)
+                return DMGScanResult(report: report, trashed: trashed, queued: remaining, error: firstError)
             } else {
-                return DMGScanResult(trashed: [], queued: newlyFound, error: nil)
+                return DMGScanResult(report: report, trashed: [], queued: report.matches, error: firstError)
             }
         }.value
+
+        lastDMGScanReport = scanResult.report
 
         var totalBytes: Int64 = 0
         for (cleanup, reclaimed) in scanResult.trashed {
@@ -657,7 +695,53 @@ final class AppState: ObservableObject {
             lastErrorBanner = nil
         }
 
+        // Refresh diagnostics after trashing so removed files disappear from the inspector list.
+        if !scanResult.trashed.isEmpty {
+            await refreshPendingInstalledAppDMGs(notify: false)
+        }
+
         return (scanResult.trashed.count, totalBytes, scanResult.queued.count, scanResult.error)
+    }
+
+    /// Manually moves any discovered installer from the Scan Inspector straight to Trash.
+    func trashDiagnosticInstaller(_ diagnostic: ScannedInstallerDiagnostic) {
+        let autoEject = dmgAutoEjectMountedImages
+        let monitor = dmgMonitor
+        let path = diagnostic.filePath
+        let size = diagnostic.fileSizeBytes
+        let fileName = diagnostic.fileName
+        let folderName = diagnostic.sourceFolder.displayName
+
+        Task { [weak self] in
+            do {
+                let reclaimed = try await Task.detached(priority: .userInitiated) {
+                    try monitor.trashInstallerFile(
+                        atPath: path,
+                        explicitVolumePath: nil,
+                        fallbackSize: size,
+                        autoEjectMountedImage: autoEject
+                    )
+                }.value
+                guard let self else { return }
+                self.pendingDMGCleanups.removeAll { $0.installerPath == path }
+                self.totalBytesReclaimed += reclaimed
+                self.undoStore.record(ActivityEntry(
+                    originalPath: path,
+                    newPath: "",
+                    timestamp: Date(),
+                    ruleName: "DMG Cleanup (Manual)",
+                    actionType: .trashedInstaller,
+                    fileSizeBytes: reclaimed,
+                    isUndone: false,
+                    detail: "Removed \(fileName) from \(folderName) (\(PathHelpers.formatBytes(reclaimed)))"
+                ))
+                self.lastStatusBanner = "Moved \(fileName) from \(folderName) to Trash (\(PathHelpers.formatBytes(reclaimed)) reclaimed)."
+                self.lastErrorBanner = nil
+                await self.refreshPendingInstalledAppDMGs(notify: false)
+            } catch {
+                self?.lastErrorBanner = "Could not trash \(fileName): \(error.localizedDescription)"
+            }
+        }
     }
 
     /// Runs the screenshot archiver on demand from Settings Tab 3 or scheduled triggers.
@@ -842,6 +926,11 @@ final class AppState: ObservableObject {
         updateMonitoringLifecycle()
         if kind == .applications {
             dmgMonitor.start(applicationsURL: bookmarkManager.url(for: .applications))
+        }
+        if dmgDetectionEnabled {
+            Task { [weak self] in
+                await self?.refreshPendingInstalledAppDMGs(notify: false)
+            }
         }
     }
 

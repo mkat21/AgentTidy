@@ -34,12 +34,17 @@ final class FileSorterEngine: @unchecked Sendable {
         }
 
         let isScreenshot = SpotlightMetadata.isScreenshot(url: fileURL)
+        let installerExtensions: Set<String> = ["dmg", "pkg", "mpkg"]
+        let isInstaller = installerExtensions.contains(fileURL.pathExtension.lowercased())
 
         for rule in rules where rule.isEnabled {
             guard rule.sourceFolders.contains(sourceFolder) else { continue }
 
-            // Avoid competing with the Screenshot Archiver for macOS screenshots on stray Desktop sweeps.
+            // Avoid competing with the Screenshot Archiver or DMG Cleanup on stray Desktop sweeps.
             if skipScreenshots && isScreenshot && rule.matchType == .strayDesktop {
+                continue
+            }
+            if isInstaller && rule.matchType == .strayDesktop {
                 continue
             }
 

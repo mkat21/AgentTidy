@@ -271,4 +271,92 @@ final class AgentTidyTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: tidyDMG.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: uninstalledDMG.path))
     }
+
+    func testDMGEdgeCaseMatchingAndDiagnostics() throws {
+        // Real-world macOS installer filenames with copy counters and extra edition/arch tokens
+        XCTAssertGreaterThanOrEqual(
+            FuzzyMatcher.matchScore(appNames: ["TidyMac"], installerName: "TidyMac (1).dmg"),
+            0.95
+        )
+        XCTAssertGreaterThanOrEqual(
+            FuzzyMatcher.matchScore(appNames: ["OBS"], installerName: "OBS-Studio-30.2.3-macOS-Apple.dmg"),
+            0.75
+        )
+        XCTAssertGreaterThanOrEqual(
+            FuzzyMatcher.matchScore(appNames: ["zoom.us"], installerName: "zoomusInstallerFull.dmg"),
+            0.75
+        )
+
+        let appsDir = tempRoot.appendingPathComponent("Applications", isDirectory: true)
+        let nestedAppsDir = appsDir.appendingPathComponent("Utilities", isDirectory: true)
+        let desktopDir = tempRoot.appendingPathComponent("Desktop", isDirectory: true)
+        try FileManager.default.createDirectory(at: nestedAppsDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: desktopDir, withIntermediateDirectories: true)
+
+        // Nested app bundle with CFBundleIdentifier matching an installer name
+        let codeApp = nestedAppsDir.appendingPathComponent("MyEditor.app", isDirectory: true)
+        let contentsDir = codeApp.appendingPathComponent("Contents", isDirectory: true)
+        try FileManager.default.createDirectory(at: contentsDir, withIntermediateDirectories: true)
+        let plist: [String: Any] = [
+            "CFBundleDisplayName": "Visual Studio Code",
+            "CFBundleIdentifier": "com.microsoft.VSCode"
+        ]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try plistData.write(to: contentsDir.appendingPathComponent("Info.plist"))
+
+        let matchedDesktopDMG = desktopDir.appendingPathComponent("VSCode-darwin-arm64 (2).dmg")
+        let unmatchedDesktopDMG = desktopDir.appendingPathComponent("RandomUninstalledTool.dmg")
+        try Data(repeating: 0x55, count: 2048).write(to: matchedDesktopDMG)
+        try Data(repeating: 0x66, count: 2048).write(to: unmatchedDesktopDMG)
+
+        let monitor = DMGCleanupMonitor()
+        let report = monitor.scanInstalledAppInstallersDetailed(
+            applicationsURL: appsDir,
+            searchLocations: [
+                InstallerSearchLocation(kind: .desktop, url: desktopDir),
+                InstallerSearchLocation(kind: .desktop, url: desktopDir) // Duplicate path should be deduplicated
+            ],
+            minimumFileSizeMB: 0,
+            existingPendingPaths: []
+        )
+
+        XCTAssertEqual(report.scannedAppsCount, 1)
+        XCTAssertEqual(report.matches.count, 1)
+        XCTAssertEqual(report.matches.first?.installerFileName, "VSCode-darwin-arm64 (2).dmg")
+        XCTAssertEqual(report.matches.first?.sourceFolder, .desktop)
+        XCTAssertEqual(report.diagnostics.count, 2)
+        XCTAssertTrue(report.diagnostics.contains(where: { $0.fileName == "RandomUninstalledTool.dmg" && !$0.isMatched }))
+    }
+
+    func testStrayDesktopRuleDoesNotHideDMGFilesFromDMGCleanup() throws {
+        let desktopDir = tempRoot.appendingPathComponent("Desktop", isDirectory: true)
+        let archiveDir = tempRoot.appendingPathComponent("Desktop Archive", isDirectory: true)
+        try FileManager.default.createDirectory(at: desktopDir, withIntermediateDirectories: true)
+
+        let dmgFile = desktopDir.appendingPathComponent("TidyMac.dmg")
+        try Data("dmg-bytes".utf8).write(to: dmgFile)
+
+        let strayRule = SortingRule(
+            name: "Stray Desktop Cleanup (24h)",
+            isEnabled: true,
+            matchType: .strayDesktop,
+            pattern: "",
+            sourceFolders: [.desktop],
+            destinationPath: archiveDir.path,
+            minimumAgeHours: 24,
+            categorizeByFileType: true,
+            useDateSubfolder: true
+        )
+
+        let engine = FileSorterEngine()
+        let entries = engine.processFolder(
+            kind: .desktop,
+            folderURL: desktopDir,
+            rules: [strayRule],
+            now: Date().addingTimeInterval(48 * 3600)
+        )
+
+        XCTAssertTrue(entries.isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: dmgFile.path))
+    }
 }

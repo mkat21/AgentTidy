@@ -4,22 +4,36 @@ import Foundation
 enum FuzzyMatcher {
     /// Common noise tokens found in macOS installer filenames that should not penalize matching.
     private static let noiseTokens: Set<String> = [
-        "mac", "macos", "osx", "darwin", "apple", "universal", "universal2",
-        "arm64", "aarch64", "x64", "x86", "x86_64", "intel", "silicon",
-        "installer", "install", "setup", "release", "stable", "beta", "rc",
-        "dmg", "pkg", "mpkg", "app", "desktop", "client", "latest", "build",
-        "signed", "notarized", "en", "us"
+        "mac", "macos", "osx", "osx64", "mac64", "darwin", "apple", "universal", "universal2",
+        "arm", "arm64", "aarch64", "x64", "x86", "x86_64", "intel", "intel64", "silicon",
+        "m1", "m2", "m3", "m4", "64bit", "32bit", "64",
+        "installer", "install", "setup", "release", "stable", "beta", "alpha", "rc",
+        "preview", "canary", "nightly", "insider", "insiders", "public", "official", "final",
+        "dmg", "pkg", "mpkg", "app", "desktop", "client", "latest", "build", "full",
+        "web", "online", "offline", "dl", "download", "free", "copy",
+        "signed", "notarized", "en", "us", "intl", "multi"
     ]
 
     /// Normalizes a bundle or installer name into meaningful lowercase alphanumeric tokens.
     static func tokenize(_ input: String) -> [String] {
-        // Strip file extensions like .app, .dmg, .pkg
-        var cleaned = input
-        for suffix in [".app", ".dmg", ".pkg", ".mpkg", ".zip"] {
+        var cleaned = input.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // Strip file extensions like .app, .dmg, .pkg (and nested .icloud stubs)
+        for suffix in [".icloud", ".app", ".dmg", ".pkg", ".mpkg", ".zip"] {
             if cleaned.lowercased().hasSuffix(suffix) {
                 cleaned = String(cleaned.dropLast(suffix.count))
             }
         }
+        if cleaned.hasPrefix(".") {
+            cleaned = String(cleaned.dropFirst())
+        }
+
+        // Strip trailing copy counters like " (1)", " (2)"
+        cleaned = cleaned.replacingOccurrences(
+            of: #"\s*\(\d+\)\s*$"#,
+            with: "",
+            options: .regularExpression
+        )
 
         // Insert spaces before camelCase transitions (e.g., "VisualStudioCode" -> "Visual Studio Code")
         let camelSplit = cleaned.replacingOccurrences(
@@ -34,12 +48,12 @@ enum FuzzyMatcher {
             .components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { !$0.isEmpty }
 
-        // Remove pure version tokens (e.g., "1", "23", "v2", "v14") and platform noise
+        // Remove version tokens (e.g., "1", "23", "v2", "beta1", "rc2") and platform noise
         let filtered = rawTokens.filter { token in
             if noiseTokens.contains(token) {
                 return false
             }
-            if token.range(of: #"^v?\d+$"#, options: .regularExpression) != nil {
+            if token.range(of: #"^(?:v|ver|beta|alpha|rc|build|rev|r)?\d+[a-z]?$"#, options: .regularExpression) != nil {
                 return false
             }
             return true
@@ -64,30 +78,40 @@ enum FuzzyMatcher {
 
                 guard !appJoined.isEmpty && !candJoined.isEmpty else { continue }
 
-                // Exact normalized match
+                // 1. Exact normalized match
                 if appJoined == candJoined {
                     bestScore = max(bestScore, 1.0)
                     continue
                 }
 
-                // Strong containment — guard against short-string false positives (e.g., "arc" inside "archiveutility")
+                // 2. Exact whole-token subset match (e.g. "OBS" in "OBS-Studio-30.2.dmg", "Chrome" in "Google Chrome.app")
+                let appSet = Set(appTokens)
+                let candSet = Set(candTokens)
+                if !appSet.isEmpty && appSet.isSubset(of: candSet) {
+                    let precision = Double(appSet.count) / Double(max(1, candSet.count))
+                    bestScore = max(bestScore, 0.78 + 0.20 * precision)
+                }
+
+                // 3. Strong containment — guard against short-string false positives (e.g., "arc" inside "archiveutility")
                 let minLen = min(appJoined.count, candJoined.count)
                 let maxLen = max(appJoined.count, candJoined.count)
                 let lengthRatio = Double(minLen) / Double(maxLen)
-                if minLen >= 4 && lengthRatio >= 0.45 && (candJoined.contains(appJoined) || appJoined.contains(candJoined)) {
+                if minLen >= 4 && lengthRatio >= 0.42 && (candJoined.contains(appJoined) || appJoined.contains(candJoined)) {
                     bestScore = max(bestScore, 0.72 + 0.25 * lengthRatio)
                 }
 
-                // Acronym match (e.g., "Visual Studio Code" -> "vsc" in "VSCode-darwin-universal")
+                // 4. Prefix match on joined names when app name is >= 4 chars (e.g., "zoom" vs "zoomus")
+                if appJoined.count >= 4 && candJoined.hasPrefix(appJoined) && candJoined.count <= appJoined.count + 5 {
+                    bestScore = max(bestScore, 0.76)
+                }
+
+                // 5. Acronym match (e.g., "Visual Studio Code" -> "vsc" in "VSCode-darwin-universal")
                 if appAcronym.count >= 3 && candJoined.contains(appAcronym) && candJoined.count <= appAcronym.count + 6 {
                     bestScore = max(bestScore, 0.80)
                 }
 
-                // Token overlap (Jaccard + weighted recall of app tokens)
-                let appSet = Set(appTokens)
-                let candSet = Set(candTokens)
+                // 6. Fuzzy token overlap (F1)
                 var matchedCount = 0.0
-
                 for aTok in appSet {
                     if candSet.contains(aTok) {
                         matchedCount += 1.0
@@ -105,7 +129,7 @@ enum FuzzyMatcher {
                 let precision = matchedCount / Double(max(1, candSet.count))
                 let f1 = (recall + precision) > 0 ? (2.0 * recall * precision / (recall + precision)) : 0.0
 
-                // Direct whole-string Levenshtein fallback
+                // 7. Direct whole-string Levenshtein fallback
                 let editSim = normalizedLevenshteinSimilarity(appJoined, candJoined)
 
                 bestScore = max(bestScore, f1, editSim * 0.90)

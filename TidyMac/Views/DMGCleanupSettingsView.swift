@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 import UserNotifications
 
-/// Tab 4: Smart `.dmg` & `.pkg` installer cleanup preferences for Downloads and Desktop.
+/// Tab 4: Smart `.dmg` & `.pkg` installer cleanup preferences for Downloads and Desktop,
+/// including a live Scan Inspector that surfaces every discovered installer and any TCC permission issues.
 struct DMGCleanupSettingsView: View {
     @EnvironmentObject private var appState: AppState
 
@@ -15,7 +16,7 @@ struct DMGCleanupSettingsView: View {
                 Toggle(isOn: $appState.dmgDetectionEnabled) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Detect Installers for Installed Apps")
-                        Text("Matches .dmg and .pkg files against apps installed in /Applications and ~/Applications.")
+                        Text("Matches .dmg and .pkg files against apps installed in /Applications and ~/Applications (including mounted disk images).")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -86,8 +87,8 @@ struct DMGCleanupSettingsView: View {
                 .disabled(!appState.dmgDetectionEnabled)
             }
 
-            Section("Run Now & Notifications") {
-                HStack {
+            Section("Scan Inspector (Downloads & Desktop)") {
+                HStack(spacing: 8) {
                     Button {
                         runDMGCleanupNow()
                     } label: {
@@ -104,16 +105,108 @@ struct DMGCleanupSettingsView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(isScanningDMGs || !appState.dmgDetectionEnabled || (!appState.dmgScanDownloads && !appState.dmgScanDesktop))
 
-                    Spacer()
-
-                    if let scanResultText {
-                        Text(scanResultText)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                    Button("Refresh Scan") {
+                        Task {
+                            isScanningDMGs = true
+                            await appState.refreshPendingInstalledAppDMGs(notify: false)
+                            isScanningDMGs = false
+                        }
                     }
+                    .controlSize(.regular)
+                    .disabled(isScanningDMGs || !appState.dmgDetectionEnabled)
+
+                    Spacer()
                 }
 
+                if let scanResultText {
+                    Text(scanResultText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                if let report = appState.lastDMGScanReport {
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(.secondary)
+                        Text("Scanned \(report.scannedFolderPaths.joined(separator: ", ")) • \(report.scannedAppsCount) installed apps indexed")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if !report.directoryErrors.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(report.directoryErrors, id: \.self) { err in
+                                Label(err, systemImage: "exclamationmark.triangle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.red)
+                            }
+                            HStack(spacing: 8) {
+                                Button("Re-grant Desktop Access...") {
+                                    appState.requestFolderAccess(for: .desktop)
+                                }
+                                .controlSize(.small)
+                                Button("Re-grant Downloads Access...") {
+                                    appState.requestFolderAccess(for: .downloads)
+                                }
+                                .controlSize(.small)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+
+                    if report.diagnostics.isEmpty && report.directoryErrors.isEmpty {
+                        Text("No .dmg or .pkg files currently detected in \(report.scannedFolderPaths.joined(separator: " or ")).")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    } else {
+                        ForEach(report.diagnostics) { item in
+                            HStack(spacing: 8) {
+                                Image(systemName: item.isMatched ? "checkmark.circle.fill" : "doc.zipper")
+                                    .foregroundStyle(item.isMatched ? .green : .secondary)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(item.fileName)
+                                            .font(.subheadline.weight(.medium))
+                                            .lineLimit(1)
+                                            .truncationMode(.middle)
+                                        Text(item.sourceFolder.displayName)
+                                            .font(.caption2.weight(.medium))
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 1)
+                                            .background(Capsule().fill(Color.primary.opacity(0.08)))
+                                            .foregroundStyle(.secondary)
+                                        if item.fileSizeBytes > 0 {
+                                            Text(PathHelpers.formatBytes(item.fileSizeBytes))
+                                                .font(.caption2)
+                                                .foregroundStyle(.tertiary)
+                                        }
+                                    }
+                                    Text(item.statusReason)
+                                        .font(.caption2)
+                                        .foregroundStyle(item.isMatched ? Color.green : Color.secondary)
+                                        .lineLimit(2)
+                                }
+
+                                Spacer()
+
+                                if !item.fileName.hasSuffix(".icloud") && FileManager.default.fileExists(atPath: item.filePath) {
+                                    Button(role: .destructive) {
+                                        appState.trashDiagnosticInstaller(item)
+                                    } label: {
+                                        Text("Trash")
+                                            .font(.caption)
+                                    }
+                                    .controlSize(.small)
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    }
+                }
+            }
+
+            Section("Actionable macOS Notifications") {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Notification Permission")
@@ -147,6 +240,9 @@ struct DMGCleanupSettingsView: View {
         .formStyle(.grouped)
         .onAppear {
             appState.notificationManager.refreshAuthorizationStatus()
+            Task {
+                await appState.refreshPendingInstalledAppDMGs(notify: false)
+            }
         }
     }
 
@@ -163,7 +259,7 @@ struct DMGCleanupSettingsView: View {
             } else if result.queuedCount > 0 {
                 scanResultText = "Found \(result.queuedCount) installer\(result.queuedCount == 1 ? "" : "s") ready in popover"
             } else {
-                scanResultText = "No leftover .dmg/.pkg files for installed apps found."
+                scanResultText = "No leftover .dmg/.pkg files for installed apps matched."
             }
         }
     }
