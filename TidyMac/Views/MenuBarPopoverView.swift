@@ -272,49 +272,63 @@ struct MenuBarPopoverView: View {
     // MARK: - Quick Organize In Place
 
     private var quickOrganizeSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let downloadsURL = appState.bookmarkManager.url(for: .downloads)
+        let documentsURL = appState.documentsFolderURL
+        let desktopURL = appState.bookmarkManager.url(for: .desktop)
+        let isAnyOrganizing = appState.activeOrganizeKey != nil
+
+        return VStack(alignment: .leading, spacing: 6) {
             Text("Quick Organize (In Place)")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 6) {
-                quickOrganizeButton("Downloads", icon: "arrow.down.circle") {
-                    appState.organizeFolder(appState.bookmarkManager.url(for: .downloads), mode: .allFiles)
+                QuickOrganizeButton(
+                    title: "Downloads",
+                    icon: "arrow.down.circle",
+                    helpText: "Auto-organize Downloads into subfolders inside Downloads",
+                    theme: appState.appearanceTheme,
+                    accent: appState.accentPalette,
+                    isBusy: appState.isOrganizing(downloadsURL, mode: .allFiles),
+                    isDisabled: isAnyOrganizing
+                ) {
+                    appState.organizeFolder(downloadsURL, mode: .allFiles)
                 }
-                quickOrganizeButton("Documents", icon: "doc.text") {
-                    appState.organizeFolder(appState.documentsFolderURL, mode: .allFiles)
+                QuickOrganizeButton(
+                    title: "Documents",
+                    icon: "doc.text",
+                    helpText: "Auto-organize Documents into subfolders inside Documents",
+                    theme: appState.appearanceTheme,
+                    accent: appState.accentPalette,
+                    isBusy: appState.isOrganizing(documentsURL, mode: .allFiles),
+                    isDisabled: isAnyOrganizing
+                ) {
+                    appState.organizeFolder(documentsURL, mode: .allFiles)
                 }
-                quickOrganizeButton("Desktop", icon: "menubar.dock.rectangle") {
-                    appState.organizeFolder(appState.bookmarkManager.url(for: .desktop), mode: .allFiles)
+                QuickOrganizeButton(
+                    title: "Desktop",
+                    icon: "menubar.dock.rectangle",
+                    helpText: "Auto-organize Desktop into subfolders inside Desktop",
+                    theme: appState.appearanceTheme,
+                    accent: appState.accentPalette,
+                    isBusy: appState.isOrganizing(desktopURL, mode: .allFiles),
+                    isDisabled: isAnyOrganizing
+                ) {
+                    appState.organizeFolder(desktopURL, mode: .allFiles)
                 }
-                quickOrganizeButton("Shots", icon: "camera.viewfinder") {
-                    appState.organizeFolder(appState.bookmarkManager.url(for: .desktop), mode: .screenshotsOnly)
+                QuickOrganizeButton(
+                    title: "Shots",
+                    icon: "camera.viewfinder",
+                    helpText: "Sort Desktop screenshots by content into subfolders inside Desktop",
+                    theme: appState.appearanceTheme,
+                    accent: appState.accentPalette,
+                    isBusy: appState.isOrganizing(desktopURL, mode: .screenshotsOnly),
+                    isDisabled: isAnyOrganizing
+                ) {
+                    appState.organizeFolder(desktopURL, mode: .screenshotsOnly)
                 }
             }
         }
-    }
-
-    private func quickOrganizeButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(appState.accentPalette.color)
-                Text(title)
-                    .font(.system(size: 10, weight: .medium))
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
-        }
-        .buttonStyle(.plain)
-        .agentTidyCard(
-            theme: appState.appearanceTheme,
-            accent: appState.accentPalette,
-            isHighlighted: false,
-            cornerRadius: 8
-        )
-        .help("Auto-organize \(title) into subfolders inside the same folder")
     }
 
     // MARK: - Recent Activity Feed
@@ -523,5 +537,86 @@ private struct ActivityRowView: View {
                 .font(.system(size: 16))
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+private struct QuickOrganizeButton: View {
+    let title: String
+    let icon: String
+    let helpText: String
+    let theme: AppearanceTheme
+    let accent: AccentPalette
+    let isBusy: Bool
+    let isDisabled: Bool
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    private let cornerRadius: CGFloat = 8
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+
+        Button(action: action) {
+            VStack(spacing: 3) {
+                if isBusy {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .frame(height: 15)
+                } else {
+                    Image(systemName: icon)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(accent.color)
+                        .frame(height: 15)
+                }
+                Text(title)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 6)
+            .contentShape(shape)
+        }
+        .buttonStyle(QuickOrganizeTileStyle(
+            theme: theme,
+            accent: accent,
+            cornerRadius: cornerRadius,
+            isHovered: isHovered && !isDisabled
+        ))
+        .disabled(isDisabled)
+        .opacity(isDisabled && !isBusy ? 0.55 : 1.0)
+        .onHover { hovering in
+            isHovered = hovering
+        }
+        .onDisappear {
+            isHovered = false
+        }
+        .help(helpText)
+    }
+}
+
+private struct QuickOrganizeTileStyle: ButtonStyle {
+    let theme: AppearanceTheme
+    let accent: AccentPalette
+    let cornerRadius: CGFloat
+    let isHovered: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+
+        configuration.label
+            .agentTidyCard(
+                theme: theme,
+                accent: accent,
+                isHighlighted: configuration.isPressed || isHovered,
+                cornerRadius: cornerRadius
+            )
+            .contentShape(shape)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1.0)
+            .opacity(configuration.isPressed ? 0.88 : 1.0)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.12), value: isHovered)
     }
 }

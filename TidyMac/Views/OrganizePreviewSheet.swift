@@ -8,10 +8,36 @@ final class OrganizePreviewPresenter: NSObject, NSWindowDelegate {
     static let shared = OrganizePreviewPresenter()
 
     private var window: NSWindow?
+    private var pendingRequestToken = UUID()
 
     func present(directory: URL, initialMode: OrganizeMode, appState: AppState) {
-        window?.close()
+        // Surface any active modal alert (for example from a prior organize run) instead of
+        // letting it silently block the click from behind another window.
+        if let modal = NSApp.modalWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            modal.makeKeyAndOrderFront(nil)
+            modal.orderFrontRegardless()
+            return
+        }
 
+        // Defer to the next main-actor turn so a MenuBarExtra popover button finishes its click
+        // event cleanly before AppKit activates the standalone preview window.
+        let token = UUID()
+        pendingRequestToken = token
+        Task { @MainActor [weak self] in
+            guard let self, self.pendingRequestToken == token else { return }
+            self.openWindow(directory: directory, initialMode: initialMode, appState: appState)
+        }
+    }
+
+    private func openWindow(directory: URL, initialMode: OrganizeMode, appState: AppState) {
+        if let existing = window {
+            existing.delegate = nil
+            existing.close()
+            window = nil
+        }
+
+        let size = NSSize(width: 840, height: 560)
         let hosting = NSHostingController(
             rootView: OrganizePreviewView(
                 directory: directory,
@@ -22,8 +48,8 @@ final class OrganizePreviewPresenter: NSObject, NSWindowDelegate {
                 }
             )
         )
+        hosting.sizingOptions = []
 
-        let size = NSSize(width: 840, height: 560)
         let win = NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .resizable],
@@ -33,13 +59,40 @@ final class OrganizePreviewPresenter: NSObject, NSWindowDelegate {
         win.title = "Organize “\(directory.lastPathComponent)”"
         win.minSize = NSSize(width: 700, height: 440)
         win.isReleasedWhenClosed = false
+        win.collectionBehavior.insert([.moveToActiveSpace, .fullScreenAuxiliary])
         win.contentViewController = hosting
+        win.setContentSize(size)
         win.delegate = self
-        win.center()
+
+        let targetScreen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main
+        if let visibleFrame = targetScreen?.visibleFrame {
+            win.setFrameOrigin(NSPoint(
+                x: round(visibleFrame.midX - size.width * 0.5),
+                y: round(visibleFrame.midY - size.height * 0.5)
+            ))
+        } else {
+            win.center()
+        }
 
         self.window = win
+        bringToFront(win)
+
+        // Re-assert activation briefly after MenuBarExtra's transient panel finishes dismissing,
+        // so macOS in accessory (LSUIElement) mode does not leave the window behind other apps.
+        Task { @MainActor [weak self, weak win] in
+            try? await Task.sleep(nanoseconds: 80_000_000)
+            guard let self, let win, self.window === win else { return }
+            self.bringToFront(win)
+        }
+    }
+
+    private func bringToFront(_ win: NSWindow) {
         NSApp.activate(ignoringOtherApps: true)
+        if win.isMiniaturized {
+            win.deminiaturize(nil)
+        }
         win.makeKeyAndOrderFront(nil)
+        win.orderFrontRegardless()
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -993,11 +1046,12 @@ struct OrganizePreviewView: View {
                     }
                 )
                 built.applyFolderOverrides(preservedOverrides)
-                let tree = built.directoryTree()
-                let untouched = built.untouchedExistingSubfolders()
+                let finalPlan = built
+                let tree = finalPlan.directoryTree()
+                let untouched = finalPlan.untouchedExistingSubfolders()
                 await MainActor.run {
                     guard loadToken == token else { return }
-                    plan = built
+                    plan = finalPlan
                     folderTree = tree
                     untouchedFolders = untouched
                     isLoading = false

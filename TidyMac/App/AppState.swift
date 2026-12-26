@@ -183,6 +183,16 @@ final class AppState: ObservableObject {
         )
     }
 
+    @Published private(set) var activeOrganizeKey: String?
+
+    static func organizeKey(for directory: URL, mode: OrganizeMode) -> String {
+        "\(InPlaceOrganizer.normalizedPath(directory))|\(mode.rawValue)"
+    }
+
+    func isOrganizing(_ directory: URL, mode: OrganizeMode) -> Bool {
+        activeOrganizeKey == Self.organizeKey(for: directory, mode: mode)
+    }
+
     var documentsFolderURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents", isDirectory: true)
@@ -1073,8 +1083,17 @@ final class AppState: ObservableObject {
             return
         }
 
+        let key = Self.organizeKey(for: directory, mode: mode)
+        guard activeOrganizeKey == nil else { return }
+        activeOrganizeKey = key
+
         let options = organizeOptions
         Task { [weak self] in
+            defer {
+                if self?.activeOrganizeKey == key {
+                    self?.activeOrganizeKey = nil
+                }
+            }
             do {
                 let plan = try await Task.detached(priority: .userInitiated) {
                     try InPlaceOrganizer.plan(in: directory, mode: mode, options: options)
@@ -1090,7 +1109,13 @@ final class AppState: ObservableObject {
                 }
                 self.applyOrganizePlan(plan)
             } catch {
-                self?.lastErrorBanner = "Could not read \(directory.lastPathComponent): \(error.localizedDescription)"
+                guard let self else { return }
+                self.lastErrorBanner = "Could not read \(directory.lastPathComponent): \(error.localizedDescription)"
+                self.presentInfoAlert(
+                    title: "Could not organize “\(directory.lastPathComponent)”",
+                    message: error.localizedDescription,
+                    style: .warning
+                )
             }
         }
     }
@@ -1127,29 +1152,31 @@ final class AppState: ObservableObject {
             lastErrorBanner = "Organized \(movedCount) file\(movedCount == 1 ? "" : "s") with \(result.failures.count) skipped."
         }
 
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        if result.failures.isEmpty {
-            alert.alertStyle = .informational
-            alert.messageText = "Organized \(movedCount) file\(movedCount == 1 ? "" : "s")"
-            alert.informativeText = "Moved into \(folderCount) folder\(folderCount == 1 ? "" : "s") inside “\(folderURL.lastPathComponent)”."
-        } else {
-            alert.alertStyle = .warning
-            let details = result.failures.prefix(8).map { "• \($0.fileName): \($0.reason)" }.joined(separator: "\n")
-            let extra = result.failures.count > 8 ? "\n…and \(result.failures.count - 8) more." : ""
-            alert.messageText = "Organized \(movedCount) file\(movedCount == 1 ? "" : "s") with \(result.failures.count) skipped"
-            alert.informativeText = "\(details)\(extra)"
-        }
-        alert.addButton(withTitle: "Done")
-        alert.addButton(withTitle: "Show in Finder")
-        if result.record != nil {
-            alert.addButton(withTitle: "Undo")
-        }
-        let response = alert.runModal()
-        if response == .alertSecondButtonReturn {
-            NSWorkspace.shared.open(folderURL)
-        } else if response == .alertThirdButtonReturn, let record = result.record {
-            undoOrganizeBatch(record)
+        Task { @MainActor [weak self] in
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            if result.failures.isEmpty {
+                alert.alertStyle = .informational
+                alert.messageText = "Organized \(movedCount) file\(movedCount == 1 ? "" : "s")"
+                alert.informativeText = "Moved into \(folderCount) folder\(folderCount == 1 ? "" : "s") inside “\(folderURL.lastPathComponent)”."
+            } else {
+                alert.alertStyle = .warning
+                let details = result.failures.prefix(8).map { "• \($0.fileName): \($0.reason)" }.joined(separator: "\n")
+                let extra = result.failures.count > 8 ? "\n…and \(result.failures.count - 8) more." : ""
+                alert.messageText = "Organized \(movedCount) file\(movedCount == 1 ? "" : "s") with \(result.failures.count) skipped"
+                alert.informativeText = "\(details)\(extra)"
+            }
+            alert.addButton(withTitle: "Done")
+            alert.addButton(withTitle: "Show in Finder")
+            if result.record != nil {
+                alert.addButton(withTitle: "Undo")
+            }
+            let response = alert.runModal()
+            if response == .alertSecondButtonReturn {
+                NSWorkspace.shared.open(folderURL)
+            } else if response == .alertThirdButtonReturn, let record = result.record {
+                self?.undoOrganizeBatch(record)
+            }
         }
     }
 
@@ -1203,12 +1230,14 @@ final class AppState: ObservableObject {
     }
 
     private func presentInfoAlert(title: String, message: String, style: NSAlert.Style) {
-        NSApp.activate(ignoringOtherApps: true)
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = message
-        alert.alertStyle = style
-        alert.addButton(withTitle: "OK")
-        alert.runModal()
+        Task { @MainActor in
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = title
+            alert.informativeText = message
+            alert.alertStyle = style
+            alert.addButton(withTitle: "OK")
+            alert.runModal()
+        }
     }
 }
