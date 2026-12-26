@@ -27,6 +27,8 @@ struct MenuBarPopoverView: View {
                         pendingCleanupsSection
                     }
 
+                    quickOrganizeSection
+
                     recentActivitySection
                 }
                 .padding(12)
@@ -267,6 +269,54 @@ struct MenuBarPopoverView: View {
         }
     }
 
+    // MARK: - Quick Organize In Place
+
+    private var quickOrganizeSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Quick Organize (In Place)")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 6) {
+                quickOrganizeButton("Downloads", icon: "arrow.down.circle") {
+                    appState.organizeFolder(appState.bookmarkManager.url(for: .downloads), mode: .allFiles)
+                }
+                quickOrganizeButton("Documents", icon: "doc.text") {
+                    appState.organizeFolder(appState.documentsFolderURL, mode: .allFiles)
+                }
+                quickOrganizeButton("Desktop", icon: "menubar.dock.rectangle") {
+                    appState.organizeFolder(appState.bookmarkManager.url(for: .desktop), mode: .allFiles)
+                }
+                quickOrganizeButton("Shots", icon: "camera.viewfinder") {
+                    appState.organizeFolder(appState.bookmarkManager.url(for: .desktop), mode: .screenshotsOnly)
+                }
+            }
+        }
+    }
+
+    private func quickOrganizeButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(appState.accentPalette.color)
+                Text(title)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+        }
+        .buttonStyle(.plain)
+        .agentTidyCard(
+            theme: appState.appearanceTheme,
+            accent: appState.accentPalette,
+            isHighlighted: false,
+            cornerRadius: 8
+        )
+        .help("Auto-organize \(title) into subfolders inside the same folder")
+    }
+
     // MARK: - Recent Activity Feed
 
     private var recentActivitySection: some View {
@@ -370,9 +420,18 @@ struct MenuBarPopoverView: View {
 
             Spacer()
 
-            Text(appState.appearanceTheme.displayName)
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+            SettingsLink {
+                Label("Storage", systemImage: "internaldrive")
+                    .font(.subheadline)
+                    .foregroundStyle(appState.accentPalette.color)
+            }
+            .buttonStyle(.plain)
+            .simultaneousGesture(
+                TapGesture().onEnded {
+                    appState.selectedSettingsTab = .storage
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+            )
 
             Spacer()
 

@@ -46,7 +46,16 @@ Open [docs/index.html](docs/index.html) locally in any browser to test every vis
 - **Rule-Based Project & File Sorter:**
   - JSON-configured rules supporting filename keywords (`<ProjectName>` routing), regex, file extensions, `kMDItemWhereFroms` / UTM metadata, and 24-hour stray Desktop categorization (`Documents`, `Images`, `Installers`, `Archives` under `Desktop Archive/YYYY-MM`).
   - Persistent JSON **Undo History Log** supporting single-item revert and **Undo Last Action**.
-- **Monthly Screenshot Archiver:**
+- **Smart In-Place Screenshot Sorting (On-Device Vision & Live Text):**
+  - Analyzes screenshots locally with macOS `Vision` (`VNRecognizeTextRequest` + `VNClassifyImageRequest`), `NaturalLanguage` (`NLTagger`), and Spotlight metadata (`kMDItemIsScreenCapture`) — nothing leaves your Mac.
+  - Sorts screenshots by content (`Code`, `Terminal`, `Errors & Logs`, `Receipts`, `Chats`, `Email`, `Finance`, `Documents`, `Web`, `Social`, `Design`, `Maps & Travel`, `Settings`, `Photos & Media`, `Other`) into subfolders right inside the same directory (e.g. `Desktop/Screenshots/Receipts/`), and suggests descriptive filenames with an optional `YYYY-MM-DD` date prefix.
+- **One-Click Auto Organize In Place (Downloads, Documents, Desktop, or Any Folder):**
+  - Click **Downloads**, **Documents**, **Desktop**, or **Shots** directly in the menu bar popover (or **Settings → Folders**) to organize loose files strictly into newly created category folders inside the same parent directory.
+  - Skips existing subfolders, hidden files, symlinks, packages, and in-progress downloads; never overwrites existing files; blocks protected system folders; offers a reviewable preview window with editable filenames (toggleable); and supports both single-file and one-click batch **Undo** (removing empty folders created during the run).
+- **Interactive Storage Map & Disk Cleanup (`Settings → Storage & Cleanup`):**
+  - **Storage Map:** Interactive SwiftUI donut chart (hover pop-out, live center readout, click-to-filter) + synchronized category legend, volume capacity bar, **Include hidden folders** enabled by default, and a dedicated **AI & Local LLMs** category & highlight banner surfacing `~/.ollama`, `~/.cache/huggingface`, `~/.lmstudio`, `llama.cpp`, ComfyUI, `.gguf`, `.safetensors`, and more instead of burying them in "System Data". Switch between **Largest Folders**, **Largest Files**, and **Browse** drill-down, search by name/path, reveal in Finder, or move items safely to Trash.
+  - **Disk Cleanup:** Measures user app caches, Homebrew cache, user logs, Xcode DerivedData, simulator caches, package manager caches (npm, pip, Yarn, pnpm, Cargo, Gradle), and `.dmg`/`.pkg`/`.iso` installers in Downloads without double-counting overlapping folders, inspects individual entries, and moves selected items safely to Trash (personal files and local LLM folders are never included).
+- **Monthly Screenshot Archiver (Optional):**
   - Detects screenshots via Spotlight metadata (`kMDItemIsScreenCapture == 1`) and filename patterns (`Screenshot YYYY-MM-DD...`).
   - Compresses old screenshots into monthly `Screenshots-YYYY-MM.zip` archives via `/usr/bin/ditto -c -k --sequesterRsrc`, verifies archive integrity (`unzip -tqq`), and moves originals to Trash (`FileManager.default.trashItem`).
 - **Smart `.dmg` / `.pkg` Installer Cleanup (Downloads & Desktop):**

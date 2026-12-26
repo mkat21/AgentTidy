@@ -5,6 +5,7 @@ enum ActivityActionType: String, Codable, Sendable {
     case movedFile
     case archivedScreenshots
     case trashedInstaller
+    case cleanedDisk
     case revertedMove
 
     var iconName: String {
@@ -12,6 +13,7 @@ enum ActivityActionType: String, Codable, Sendable {
         case .movedFile: return "folder.badge.arrow.right"
         case .archivedScreenshots: return "archivebox.fill"
         case .trashedInstaller: return "trash.fill"
+        case .cleanedDisk: return "internaldrive"
         case .revertedMove: return "arrow.uturn.backward.circle.fill"
         }
     }

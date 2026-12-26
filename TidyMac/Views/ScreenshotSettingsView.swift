@@ -9,11 +9,64 @@ struct ScreenshotSettingsView: View {
 
     var body: some View {
         Form {
-            Section("Automatic Archiving") {
+            Section {
+                Toggle(isOn: $appState.screenshotAutoSortByCategory) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Sort Screenshots by Category in Same Folder")
+                        Text("Groups screenshots into proper category folders right where they live (e.g. Desktop/Screenshots/Receipts) instead of moving them away.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Toggle(isOn: $appState.screenshotRenameByContent) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Rename Screenshots from Content (macOS Vision & Live Text)")
+                        Text("Runs strictly on-device to recognize headings, text, and scene labels and suggest descriptive filenames.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Toggle("Place inside a “Screenshots” subfolder", isOn: $appState.screenshotGroupInSubfolder)
+                Toggle("Include capture date prefix (YYYY-MM-DD)", isOn: $appState.screenshotIncludeDateInName)
+                    .disabled(!appState.screenshotRenameByContent)
+
+                HStack(spacing: 8) {
+                    Button {
+                        appState.organizeFolder(appState.bookmarkManager.url(for: .desktop), mode: .screenshotsOnly)
+                    } label: {
+                        Label("Sort Desktop", systemImage: "menubar.dock.rectangle")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+
+                    Button {
+                        appState.organizeFolder(appState.bookmarkManager.url(for: .downloads), mode: .screenshotsOnly)
+                    } label: {
+                        Label("Sort Downloads", systemImage: "arrow.down.circle")
+                    }
+                    .controlSize(.small)
+
+                    Button("Choose Folder…") {
+                        appState.chooseFolderAndOrganize(mode: .screenshotsOnly)
+                    }
+                    .controlSize(.small)
+                }
+                .padding(.top, 2)
+            } header: {
+                Text("Smart In-Place Screenshot Sorting")
+            } footer: {
+                Text("When running inside a folder already named Screenshots, category subfolders are created directly inside it.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Optional Monthly Zip Archiver") {
                 Toggle(isOn: $appState.screenshotArchivingEnabled) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Enable Monthly Screenshot Archiver")
-                        Text("Detects macOS screenshots on Desktop & Downloads via Spotlight metadata and filename patterns.")
+                        Text("Detects remaining macOS screenshots on Desktop & Downloads via Spotlight metadata and filename patterns.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

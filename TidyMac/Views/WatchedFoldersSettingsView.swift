@@ -18,6 +18,89 @@ struct WatchedFoldersSettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section {
+                let downloadsURL = appState.bookmarkManager.url(for: .downloads)
+                let documentsURL = appState.documentsFolderURL
+                let desktopURL = appState.bookmarkManager.url(for: .desktop)
+
+                HStack(spacing: 8) {
+                    Button {
+                        appState.organizeFolder(downloadsURL, mode: .allFiles)
+                    } label: {
+                        Label("Downloads", systemImage: "arrow.down.circle")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+
+                    Button {
+                        appState.organizeFolder(documentsURL, mode: .allFiles)
+                    } label: {
+                        Label("Documents", systemImage: "doc.text")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+
+                    Button {
+                        appState.organizeFolder(desktopURL, mode: .allFiles)
+                    } label: {
+                        Label("Desktop", systemImage: "menubar.dock.rectangle")
+                    }
+                    .controlSize(.small)
+
+                    Button {
+                        appState.organizeFolder(desktopURL, mode: .screenshotsOnly)
+                    } label: {
+                        Label("Desktop Screenshots", systemImage: "camera.viewfinder")
+                    }
+                    .controlSize(.small)
+
+                    Spacer()
+
+                    Button("Choose Folder…") {
+                        appState.chooseFolderAndOrganize(mode: .allFiles)
+                    }
+                    .controlSize(.small)
+                }
+
+                Toggle("Review changes in a preview window before moving files", isOn: $appState.organizeShowPreview)
+                    .font(.subheadline)
+
+                if !appState.organizeBatchStore.records.isEmpty {
+                    ForEach(appState.organizeBatchStore.records.prefix(5)) { record in
+                        HStack(spacing: 8) {
+                            Image(systemName: record.mode == .screenshotsOnly ? "camera.viewfinder" : "folder.badge.gearshape")
+                                .foregroundStyle(.secondary)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("\(record.mode == .screenshotsOnly ? "Sorted screenshots" : "Organized") \(record.moved.count) file\(record.moved.count == 1 ? "" : "s") in \(PathHelpers.abbreviatePath(record.directoryPath))")
+                                    .font(.caption.weight(.medium))
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                                Text(record.date, style: .relative)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if record.isUndone {
+                                Text("Undone")
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                            } else {
+                                Button("Undo") {
+                                    appState.undoOrganizeBatch(record)
+                                }
+                                .controlSize(.mini)
+                            }
+                        }
+                    }
+                }
+            } header: {
+                Text("Auto Organize In Place")
+            } footer: {
+                Text("Moves only loose files into newly created category folders strictly inside the chosen parent directory. Existing subfolders, hidden files, and in-progress downloads are never touched.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section("System & Startup") {
                 Toggle(isOn: Binding(
                     get: { appState.launchAtLoginManager.launchAtLoginEnabled },

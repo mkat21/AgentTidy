@@ -11,6 +11,8 @@ final class AppState: ObservableObject {
     let undoStore: UndoHistoryStore
     let launchAtLoginManager: LaunchAtLoginManager
     let notificationManager: NotificationManager
+    let organizeBatchStore: OrganizeBatchStore
+    let storageModel: StorageScanModel
 
     private let sorterEngine: FileSorterEngine
     private let screenshotArchiver: ScreenshotArchiver
@@ -151,6 +153,41 @@ final class AppState: ObservableObject {
         }
     }
 
+    @Published var selectedSettingsTab: SettingsTab = .folders
+
+    @Published var screenshotAutoSortByCategory: Bool {
+        didSet { userDefaults.set(screenshotAutoSortByCategory, forKey: Keys.screenshotAutoSortByCategory) }
+    }
+
+    @Published var screenshotRenameByContent: Bool {
+        didSet { userDefaults.set(screenshotRenameByContent, forKey: Keys.screenshotRenameByContent) }
+    }
+
+    @Published var screenshotGroupInSubfolder: Bool {
+        didSet { userDefaults.set(screenshotGroupInSubfolder, forKey: Keys.screenshotGroupInSubfolder) }
+    }
+
+    @Published var screenshotIncludeDateInName: Bool {
+        didSet { userDefaults.set(screenshotIncludeDateInName, forKey: Keys.screenshotIncludeDateInName) }
+    }
+
+    @Published var organizeShowPreview: Bool {
+        didSet { userDefaults.set(organizeShowPreview, forKey: Keys.organizeShowPreview) }
+    }
+
+    var organizeOptions: OrganizeOptions {
+        OrganizeOptions(
+            renamesScreenshotsByContent: screenshotRenameByContent,
+            groupsScreenshotsInFolder: screenshotGroupInSubfolder,
+            includesDateInScreenshotName: screenshotIncludeDateInName
+        )
+    }
+
+    var documentsFolderURL: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Documents", isDirectory: true)
+    }
+
     private let userDefaults: UserDefaults
 
     private enum Keys {
@@ -162,6 +199,11 @@ final class AppState: ObservableObject {
         static let screenshotAgeDays = "AgentTidy.screenshotAgeDays"
         static let screenshotArchivePath = "AgentTidy.screenshotArchivePath"
         static let screenshotArchiveBookmark = "AgentTidy.Bookmark.screenshotArchive"
+        static let screenshotAutoSortByCategory = "AgentTidy.screenshotAutoSortByCategory"
+        static let screenshotRenameByContent = "AgentTidy.screenshotRenameByContent"
+        static let screenshotGroupInSubfolder = "AgentTidy.screenshotGroupInSubfolder"
+        static let screenshotIncludeDateInName = "AgentTidy.screenshotIncludeDateInName"
+        static let organizeShowPreview = "AgentTidy.organizeShowPreview"
         static let dmgDetectionEnabled = "AgentTidy.dmgDetectionEnabled"
         static let dmgMinFileSizeMB = "AgentTidy.dmgMinFileSizeMB"
         static let dmgAutoEjectMountedImages = "AgentTidy.dmgAutoEjectMountedImages"
@@ -180,6 +222,8 @@ final class AppState: ObservableObject {
         self.undoStore = UndoHistoryStore()
         self.launchAtLoginManager = LaunchAtLoginManager()
         self.notificationManager = NotificationManager()
+        self.organizeBatchStore = OrganizeBatchStore()
+        self.storageModel = StorageScanModel()
         self.sorterEngine = FileSorterEngine()
         self.screenshotArchiver = ScreenshotArchiver()
         self.dmgMonitor = DMGCleanupMonitor()
@@ -200,6 +244,11 @@ final class AppState: ObservableObject {
         self.screenshotAgeDays = savedDays ?? 1
         self.screenshotArchivePath = userDefaults.string(forKey: Keys.screenshotArchivePath)
             ?? "~/Pictures/Screenshots Archive"
+        self.screenshotAutoSortByCategory = userDefaults.object(forKey: Keys.screenshotAutoSortByCategory) as? Bool ?? true
+        self.screenshotRenameByContent = userDefaults.object(forKey: Keys.screenshotRenameByContent) as? Bool ?? true
+        self.screenshotGroupInSubfolder = userDefaults.object(forKey: Keys.screenshotGroupInSubfolder) as? Bool ?? true
+        self.screenshotIncludeDateInName = userDefaults.object(forKey: Keys.screenshotIncludeDateInName) as? Bool ?? true
+        self.organizeShowPreview = userDefaults.object(forKey: Keys.organizeShowPreview) as? Bool ?? true
 
         self.dmgDetectionEnabled = userDefaults.object(forKey: Keys.dmgDetectionEnabled) as? Bool ?? true
         let migratedKey = "AgentTidy.migratedDMGMinSizeToZero_v2"
@@ -237,6 +286,9 @@ final class AppState: ObservableObject {
 
         // Forward nested ObservableObject changes so views stay reactive.
         undoStore.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+        organizeBatchStore.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
         bookmarkManager.objectWillChange
@@ -337,7 +389,7 @@ final class AppState: ObservableObject {
         switch kind {
         case .downloads, .desktop:
             let rulesSnapshot = rules
-            let skipScreenshots = screenshotArchivingEnabled
+            let skipScreenshots = screenshotArchivingEnabled || screenshotAutoSortByCategory
             let engine = sorterEngine
 
             Task { [weak self] in
@@ -445,7 +497,9 @@ final class AppState: ObservableObject {
         let applicationsURL = bookmarkManager.url(for: .applications)
         let searchLocations = activeDMGSearchLocations()
         let rulesSnapshot = rules
-        let skipScreenshots = screenshotArchivingEnabled
+        let autoSortScreenshots = screenshotAutoSortByCategory
+        let currentOrganizeOptions = organizeOptions
+        let skipScreenshots = screenshotArchivingEnabled || autoSortScreenshots
         let archiveEnabled = screenshotArchivingEnabled
         let archiveDir = resolvedScreenshotArchiveURL()
         let ageDays = screenshotAgeDays
@@ -465,6 +519,7 @@ final class AppState: ObservableObject {
             let queuedDMGs: [PendingDMGCleanup]
             let dmgError: String?
             let movedEntries: [ActivityEntry]
+            let screenshotBatches: [OrganizeBatchRecord]
             let screenshotSummary: ScreenshotArchiveSummary?
         }
 
@@ -521,7 +576,21 @@ final class AppState: ObservableObject {
                 skipScreenshots: skipScreenshots
             ))
 
-            // 3. Run monthly screenshot archiver if enabled.
+            // 3. Sort screenshots by content right inside Desktop & Downloads when enabled.
+            var screenshotBatches: [OrganizeBatchRecord] = []
+            if autoSortScreenshots {
+                for dir in [desktopURL, downloadsURL] {
+                    if let plan = try? InPlaceOrganizer.plan(in: dir, mode: .screenshotsOnly, options: currentOrganizeOptions),
+                       !plan.moves.isEmpty {
+                        let exec = InPlaceOrganizer.execute(plan)
+                        if let record = exec.record {
+                            screenshotBatches.append(record)
+                        }
+                    }
+                }
+            }
+
+            // 4. Run optional monthly screenshot zip archiver if enabled.
             var screenshotSummary: ScreenshotArchiveSummary?
             if archiveEnabled {
                 screenshotSummary = archiver.archiveOldScreenshots(
@@ -537,6 +606,7 @@ final class AppState: ObservableObject {
                 queuedDMGs: queuedDMGs,
                 dmgError: dmgError,
                 movedEntries: moved,
+                screenshotBatches: screenshotBatches,
                 screenshotSummary: screenshotSummary
             )
         }.value
@@ -575,6 +645,12 @@ final class AppState: ObservableObject {
             undoStore.record(entry)
         }
 
+        var sortedScreenshotCount = 0
+        for batch in result.screenshotBatches {
+            recordOrganizeBatch(batch)
+            sortedScreenshotCount += batch.moved.count
+        }
+
         var archivedCount = 0
         if let summary = result.screenshotSummary {
             archivedCount = summary.archivedCount
@@ -594,6 +670,9 @@ final class AppState: ObservableObject {
         if !result.movedEntries.isEmpty {
             let count = result.movedEntries.count
             parts.append("sorted \(count) file\(count == 1 ? "" : "s")")
+        }
+        if sortedScreenshotCount > 0 {
+            parts.append("sorted \(sortedScreenshotCount) screenshot\(sortedScreenshotCount == 1 ? "" : "s")")
         }
         if archivedCount > 0 {
             parts.append("archived \(archivedCount) screenshot\(archivedCount == 1 ? "" : "s")")
@@ -973,5 +1052,163 @@ final class AppState: ObservableObject {
 
     func resetDefaultRules() {
         rules = SortingRule.defaultRules
+    }
+
+    // MARK: - In-Place Organizer & Storage Actions
+
+    /// Opens the interactive preview window (or runs immediately when previews are disabled)
+    /// to sort loose files or screenshots strictly inside `directory`.
+    func organizeFolder(_ directory: URL, mode: OrganizeMode) {
+        guard InPlaceOrganizer.isSafeToOrganize(directory) else {
+            presentInfoAlert(
+                title: "This folder cannot be auto-organized",
+                message: "“\(directory.lastPathComponent)” is a protected system or top-level folder. Choose Desktop, Downloads, Documents, or a subfolder inside them.",
+                style: .warning
+            )
+            return
+        }
+
+        if organizeShowPreview {
+            OrganizePreviewPresenter.shared.present(directory: directory, initialMode: mode, appState: self)
+            return
+        }
+
+        let options = organizeOptions
+        Task { [weak self] in
+            do {
+                let plan = try await Task.detached(priority: .userInitiated) {
+                    try InPlaceOrganizer.plan(in: directory, mode: mode, options: options)
+                }.value
+                guard let self else { return }
+                if plan.moves.isEmpty {
+                    let message = mode == .screenshotsOnly
+                        ? "No screenshot files were found directly inside “\(directory.lastPathComponent)”."
+                        : "No loose files needed organizing in “\(directory.lastPathComponent)”."
+                    self.lastStatusBanner = message
+                    self.presentInfoAlert(title: "Already tidy", message: message, style: .informational)
+                    return
+                }
+                self.applyOrganizePlan(plan)
+            } catch {
+                self?.lastErrorBanner = "Could not read \(directory.lastPathComponent): \(error.localizedDescription)"
+            }
+        }
+    }
+
+    func chooseFolderAndOrganize(mode: OrganizeMode) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.message = mode == .screenshotsOnly
+            ? "Choose a folder whose screenshots should be sorted into subfolders inside it."
+            : "Choose a folder to auto-organize into category subfolders inside it."
+        panel.prompt = "Choose"
+        NSApp.activate(ignoringOtherApps: true)
+        if panel.runModal() == .OK, let url = panel.url {
+            organizeFolder(url, mode: mode)
+        }
+    }
+
+    func applyOrganizePlan(_ plan: OrganizePlan) {
+        let result = InPlaceOrganizer.execute(plan)
+        if let record = result.record {
+            recordOrganizeBatch(record)
+        }
+
+        let movedCount = result.record?.moved.count ?? 0
+        let folderCount = plan.distinctDestinationFolders.count
+        let folderURL = URL(fileURLWithPath: plan.directoryPath, isDirectory: true)
+
+        if result.failures.isEmpty {
+            lastStatusBanner = "Organized \(movedCount) file\(movedCount == 1 ? "" : "s") into \(folderCount) folder\(folderCount == 1 ? "" : "s") in \(folderURL.lastPathComponent)."
+            lastErrorBanner = nil
+        } else {
+            lastErrorBanner = "Organized \(movedCount) file\(movedCount == 1 ? "" : "s") with \(result.failures.count) skipped."
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        if result.failures.isEmpty {
+            alert.alertStyle = .informational
+            alert.messageText = "Organized \(movedCount) file\(movedCount == 1 ? "" : "s")"
+            alert.informativeText = "Moved into \(folderCount) folder\(folderCount == 1 ? "" : "s") inside “\(folderURL.lastPathComponent)”."
+        } else {
+            alert.alertStyle = .warning
+            let details = result.failures.prefix(8).map { "• \($0.fileName): \($0.reason)" }.joined(separator: "\n")
+            let extra = result.failures.count > 8 ? "\n…and \(result.failures.count - 8) more." : ""
+            alert.messageText = "Organized \(movedCount) file\(movedCount == 1 ? "" : "s") with \(result.failures.count) skipped"
+            alert.informativeText = "\(details)\(extra)"
+        }
+        alert.addButton(withTitle: "Done")
+        alert.addButton(withTitle: "Show in Finder")
+        if result.record != nil {
+            alert.addButton(withTitle: "Undo")
+        }
+        let response = alert.runModal()
+        if response == .alertSecondButtonReturn {
+            NSWorkspace.shared.open(folderURL)
+        } else if response == .alertThirdButtonReturn, let record = result.record {
+            undoOrganizeBatch(record)
+        }
+    }
+
+    func undoOrganizeBatch(_ record: OrganizeBatchRecord) {
+        let result = InPlaceOrganizer.undo(record)
+        if result.failures.isEmpty || result.restoredCount > 0 {
+            organizeBatchStore.markUndone(id: record.id)
+        }
+        if result.failures.isEmpty {
+            let msg = "Restored \(result.restoredCount) file\(result.restoredCount == 1 ? "" : "s") to their original locations."
+            lastStatusBanner = msg
+            lastErrorBanner = nil
+            presentInfoAlert(title: "Undo complete", message: "\(msg) Empty folders created by AgentTidy were removed.", style: .informational)
+        } else {
+            let details = result.failures.prefix(8).map { "• \($0.fileName): \($0.reason)" }.joined(separator: "\n")
+            lastErrorBanner = "Undo restored \(result.restoredCount) file\(result.restoredCount == 1 ? "" : "s") with \(result.failures.count) issue\(result.failures.count == 1 ? "" : "s")."
+            presentInfoAlert(title: "Undo finished with issues", message: "Restored \(result.restoredCount) file\(result.restoredCount == 1 ? "" : "s").\n\n\(details)", style: .warning)
+        }
+    }
+
+    func recordDiskCleanupReclaimed(bytes: Int64, label: String, detail: String, path: String) {
+        totalBytesReclaimed += max(0, bytes)
+        undoStore.record(ActivityEntry(
+            originalPath: path,
+            newPath: "",
+            timestamp: Date(),
+            ruleName: label,
+            actionType: .cleanedDisk,
+            fileSizeBytes: bytes,
+            isUndone: false,
+            detail: detail
+        ))
+        lastStatusBanner = detail
+    }
+
+    private func recordOrganizeBatch(_ record: OrganizeBatchRecord) {
+        organizeBatchStore.append(record)
+        for pair in record.moved {
+            let destFolder = URL(fileURLWithPath: pair.destinationPath).deletingLastPathComponent()
+            undoStore.record(ActivityEntry(
+                originalPath: pair.sourcePath,
+                newPath: pair.destinationPath,
+                timestamp: record.date,
+                ruleName: pair.categoryLabel,
+                actionType: .movedFile,
+                fileSizeBytes: pair.fileSizeBytes,
+                isUndone: false,
+                detail: "Moved to \(PathHelpers.abbreviatePath(destFolder))"
+            ))
+        }
+    }
+
+    private func presentInfoAlert(title: String, message: String, style: NSAlert.Style) {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.alertStyle = style
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
     }
 }
