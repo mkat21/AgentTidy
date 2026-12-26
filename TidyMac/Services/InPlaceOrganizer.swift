@@ -109,6 +109,37 @@ enum InPlaceOrganizer {
         return cleanExt.isEmpty ? stem : "\(stem).\(cleanExt.lowercased())"
     }
 
+    /// Sanitizes a single destination folder name, rejecting empty names, path separators,
+    /// dot segments (`.` / `..`), and leading-dot hidden folder names.
+    static func sanitizedFolderComponent(_ raw: String, maxLength: Int = 64) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              !trimmed.hasPrefix("."),
+              !trimmed.contains("/"),
+              !trimmed.contains("\\") else {
+            return nil
+        }
+        let cleaned = sanitizedStem(trimmed, maxLength: maxLength)
+        guard !cleaned.isEmpty, !cleaned.hasPrefix(".") else { return nil }
+        return cleaned
+    }
+
+    /// Sanitizes a relative folder path (e.g. `"Screenshots/Receipts"`), rejecting absolute
+    /// paths, empty paths, traversal segments, and hidden segments.
+    static func sanitizedRelativeFolder(_ raw: String) -> String? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.hasPrefix("/") else { return nil }
+        let segments = trimmed.split(separator: "/", omittingEmptySubsequences: true)
+        guard !segments.isEmpty else { return nil }
+        var cleaned: [String] = []
+        cleaned.reserveCapacity(segments.count)
+        for segment in segments {
+            guard let safe = sanitizedFolderComponent(String(segment)) else { return nil }
+            cleaned.append(safe)
+        }
+        return cleaned.joined(separator: "/")
+    }
+
     static func candidateFiles(in directory: URL, fileManager: FileManager = .default) throws -> [URL] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isSymbolicLinkKey, .isPackageKey, .isHiddenKey]
         let entries = try fileManager.contentsOfDirectory(
@@ -253,7 +284,15 @@ enum InPlaceOrganizer {
                 continue
             }
 
-            let targetFolder = rootURL.appendingPathComponent(move.relativeFolder, isDirectory: true).standardizedFileURL
+            guard let safeRelativeFolder = sanitizedRelativeFolder(move.relativeFolder) else {
+                failures.append(OrganizeFailure(
+                    fileName: move.originalFileName,
+                    reason: "Destination folder name “\(move.relativeFolder)” is not valid."
+                ))
+                continue
+            }
+
+            let targetFolder = rootURL.appendingPathComponent(safeRelativeFolder, isDirectory: true).standardizedFileURL
             let targetFolderPath = normalizedPath(targetFolder)
             guard targetFolderPath.hasPrefix(rootPath + "/") else {
                 failures.append(OrganizeFailure(
@@ -289,7 +328,7 @@ enum InPlaceOrganizer {
             if let folderError {
                 failures.append(OrganizeFailure(
                     fileName: move.originalFileName,
-                    reason: "Could not create folder “\(move.relativeFolder)”: \(folderError.localizedDescription)"
+                    reason: "Could not create folder “\(safeRelativeFolder)”: \(folderError.localizedDescription)"
                 ))
                 continue
             }

@@ -152,6 +152,165 @@ final class OrganizerAndStorageTests: XCTestCase {
         XCTAssertEqual(plan.moves.first?.relativeFolder, "Terminal")
     }
 
+    func testSanitizedFolderAndRelativeFolderRejectsUnsafeNames() {
+        XCTAssertNil(InPlaceOrganizer.sanitizedFolderComponent(""))
+        XCTAssertNil(InPlaceOrganizer.sanitizedFolderComponent("   "))
+        XCTAssertNil(InPlaceOrganizer.sanitizedFolderComponent("."))
+        XCTAssertNil(InPlaceOrganizer.sanitizedFolderComponent(".."))
+        XCTAssertNil(InPlaceOrganizer.sanitizedFolderComponent(".hidden"))
+        XCTAssertNil(InPlaceOrganizer.sanitizedFolderComponent("a/../b"))
+        XCTAssertNil(InPlaceOrganizer.sanitizedFolderComponent("sub/folder"))
+        XCTAssertNil(InPlaceOrganizer.sanitizedFolderComponent("sub\\folder"))
+        XCTAssertEqual(InPlaceOrganizer.sanitizedFolderComponent("My:Folder*Name"), "My Folder Name")
+        XCTAssertEqual(InPlaceOrganizer.sanitizedFolderComponent("  Errors & Logs  "), "Errors & Logs")
+
+        XCTAssertNil(InPlaceOrganizer.sanitizedRelativeFolder(""))
+        XCTAssertNil(InPlaceOrganizer.sanitizedRelativeFolder("/etc/passwd"))
+        XCTAssertNil(InPlaceOrganizer.sanitizedRelativeFolder("a/../b"))
+        XCTAssertNil(InPlaceOrganizer.sanitizedRelativeFolder("../outside"))
+        XCTAssertNil(InPlaceOrganizer.sanitizedRelativeFolder("Screenshots/.secret"))
+        XCTAssertEqual(InPlaceOrganizer.sanitizedRelativeFolder("Screenshots/Code"), "Screenshots/Code")
+        XCTAssertEqual(InPlaceOrganizer.sanitizedRelativeFolder("My:Shots/Sub*Dir"), "My Shots/Sub Dir")
+    }
+
+    func testRenameFolderUpdatesNestedMovesMergesCollisionsAndPreservesExistingOnUndo() throws {
+        // Pre-create PDFs so Undo must leave it alone after merging renamed folders into it.
+        let existingPDFs = tempRoot.appendingPathComponent("PDFs", isDirectory: true)
+        try fm.createDirectory(at: existingPDFs, withIntermediateDirectories: true)
+
+        makeFile("report.pdf")
+        makeFile("notes.md")
+        makeFile("Screenshot 2026-12-25 at 10.00.00 AM.png")
+        makeFile("Screenshot 2026-12-25 at 10.01.00 AM.png")
+
+        var plan = try InPlaceOrganizer.plan(
+            in: tempRoot,
+            mode: .allFiles,
+            options: OrganizeOptions(renamesScreenshotsByContent: false, groupsScreenshotsInFolder: true, includesDateInScreenshotName: false),
+            inspectScreenshot: { url in
+                if url.lastPathComponent.contains("10.00.00") {
+                    return ScreenshotHints(isScreenCaptureMetadata: true, recognizedText: "func main() { print(1) }\nstruct App {}")
+                }
+                return ScreenshotHints(isScreenCaptureMetadata: true, recognizedText: "Acme Invoice #42\nSubtotal $10\nAmount Paid $10")
+            }
+        )
+
+        // Invalid renames are rejected without mutating the plan.
+        XCTAssertNil(plan.renameFolder(at: "Screenshots", to: ".."))
+        XCTAssertNil(plan.renameFolder(at: "Screenshots", to: ".hidden"))
+        XCTAssertNil(plan.renameFolder(at: "Screenshots", to: "bad/name"))
+
+        // Rename parent folder "Screenshots" -> "Captures" and verify nested subfolders update.
+        XCTAssertEqual(plan.renameFolder(at: "Screenshots", to: "Captures"), "Captures")
+        let shotMoves = plan.moves.filter(\.isScreenshot)
+        XCTAssertEqual(Set(shotMoves.map(\.relativeFolder)), Set(["Captures/Code", "Captures/Receipts"]))
+        for move in shotMoves {
+            XCTAssertTrue(move.destinationPath.contains("/Captures/"))
+        }
+
+        // Force a filename collision across two folders, then merge "Documents" into "pdfs" (case-insensitive -> "PDFs").
+        if let docIdx = plan.moves.firstIndex(where: { $0.originalFileName == "notes.md" }) {
+            plan.moves[docIdx].newFileName = "report.pdf"
+            plan.recomputeDestinationPath(at: docIdx)
+        }
+        XCTAssertEqual(plan.renameFolder(at: "Documents", to: "pdfs"), "PDFs")
+        XCTAssertEqual(plan.distinctDestinationFolders, ["Captures/Code", "Captures/Receipts", "PDFs"])
+
+        // Resetting a single merged folder restores "Documents" while keeping "Captures".
+        var resetCopy = plan
+        resetCopy.resetFolderName(at: "PDFs")
+        XCTAssertTrue(resetCopy.moves.contains { $0.originalFileName == "notes.md" && $0.relativeFolder == "Documents" })
+        XCTAssertTrue(resetCopy.moves.contains { $0.originalFileName == "report.pdf" && $0.relativeFolder == "PDFs" })
+        XCTAssertTrue(resetCopy.moves.contains { $0.isScreenshot && $0.relativeFolder.hasPrefix("Captures/") })
+
+        // Execute merged plan and verify both colliding files survive with " (2)" numbering.
+        let exec = InPlaceOrganizer.execute(plan)
+        XCTAssertTrue(exec.failures.isEmpty)
+        let record = try XCTUnwrap(exec.record)
+        XCTAssertTrue(fm.fileExists(atPath: tempRoot.appendingPathComponent("PDFs/report.pdf").path))
+        XCTAssertTrue(fm.fileExists(atPath: tempRoot.appendingPathComponent("PDFs/report (2).pdf").path))
+        XCTAssertTrue(fm.fileExists(atPath: tempRoot.appendingPathComponent("Captures/Code/Screenshot 2026-12-25 at 10.00.00 AM.png").path))
+        XCTAssertTrue(fm.fileExists(atPath: tempRoot.appendingPathComponent("Captures/Receipts/Screenshot 2026-12-25 at 10.01.00 AM.png").path))
+        XCTAssertFalse(record.createdDirectories.contains(InPlaceOrganizer.normalizedPath(existingPDFs)))
+
+        // Undo restores all files, removes newly created Captures tree, and keeps pre-existing PDFs.
+        let undo = InPlaceOrganizer.undo(record)
+        XCTAssertEqual(undo.restoredCount, 4)
+        XCTAssertTrue(undo.failures.isEmpty)
+        XCTAssertTrue(fm.fileExists(atPath: existingPDFs.path))
+        XCTAssertFalse(fm.fileExists(atPath: tempRoot.appendingPathComponent("Captures").path))
+        XCTAssertTrue(fm.fileExists(atPath: tempRoot.appendingPathComponent("notes.md").path))
+        XCTAssertTrue(fm.fileExists(atPath: tempRoot.appendingPathComponent("report.pdf").path))
+    }
+
+    func testDirectoryTreeBuildsHierarchyAndFlagsExistingFoldersAndConflicts() throws {
+        try fm.createDirectory(at: tempRoot.appendingPathComponent("PDFs", isDirectory: true), withIntermediateDirectories: true)
+        try fm.createDirectory(at: tempRoot.appendingPathComponent("Work", isDirectory: true), withIntermediateDirectories: true)
+        // Regular file with the same name as the planned "Images" folder.
+        makeFile("Images", data: Data("not a folder".utf8))
+        makeFile("report.pdf")
+        makeFile("photo.jpg")
+        makeFile("Screenshot 2026-12-25 at 10.00.00 AM.png")
+
+        var plan = try InPlaceOrganizer.plan(
+            in: tempRoot,
+            mode: .allFiles,
+            options: OrganizeOptions(renamesScreenshotsByContent: false, groupsScreenshotsInFolder: true, includesDateInScreenshotName: false),
+            inspectScreenshot: { _ in
+                ScreenshotHints(isScreenCaptureMetadata: true, recognizedText: "import Foundation\nfunc main() {}\nstruct App {}")
+            }
+        )
+        plan.setFolderEnabled("PDFs", enabled: false)
+
+        let tree = plan.directoryTree()
+        let byName = Dictionary(uniqueKeysWithValues: tree.map { ($0.name, $0) })
+
+        let pdfs = try XCTUnwrap(byName["PDFs"])
+        XCTAssertTrue(pdfs.existsOnDisk)
+        XCTAssertFalse(pdfs.hasConflictWithFile)
+        XCTAssertEqual(pdfs.totalFileCount, 1)
+        XCTAssertEqual(pdfs.enabledFileCount, 0)
+
+        let images = try XCTUnwrap(byName["Images"])
+        XCTAssertFalse(images.existsOnDisk)
+        XCTAssertTrue(images.hasConflictWithFile)
+
+        let shots = try XCTUnwrap(byName["Screenshots"])
+        XCTAssertFalse(shots.existsOnDisk)
+        XCTAssertTrue(shots.isScreenshotBranch)
+        XCTAssertEqual(shots.totalFileCount, 1)
+        XCTAssertEqual(shots.enabledFileCount, 1)
+        XCTAssertEqual(shots.subfolders.map(\.name), ["Code"])
+        XCTAssertEqual(shots.subfolders.first?.relativePath, "Screenshots/Code")
+
+        let other = try XCTUnwrap(byName["Other"])
+        XCTAssertEqual(other.totalFileCount, 1)
+
+        // PDFs is disabled so it is excluded from enabled summary; Images is a conflict;
+        // Other, Screenshots, and Screenshots/Code are 3 new enabled folders.
+        let summary = OrganizePlan.summarizeFolders(in: tree)
+        XCTAssertEqual(summary, OrganizeFolderSummary(newCount: 3, existingCount: 0, conflictCount: 1))
+        XCTAssertEqual(plan.untouchedExistingSubfolders(), ["Work"])
+
+        // Executing a tampered plan with a traversal relativeFolder fails cleanly instead of escaping root.
+        var unsafePlan = OrganizePlan(directoryPath: tempRoot.path, mode: .allFiles, moves: [
+            OrganizeMove(
+                sourcePath: tempRoot.appendingPathComponent("report.pdf").path,
+                originalFileName: "report.pdf",
+                relativeFolder: "../Outside",
+                newFileName: "report.pdf",
+                destinationPath: tempRoot.deletingLastPathComponent().appendingPathComponent("Outside/report.pdf").path,
+                categoryLabel: "PDFs",
+                isScreenshot: false
+            )
+        ], skippedCount: 0)
+        unsafePlan.moves[0].isEnabled = true
+        let unsafeExec = InPlaceOrganizer.execute(unsafePlan)
+        XCTAssertNil(unsafeExec.record)
+        XCTAssertEqual(unsafeExec.failures.count, 1)
+        XCTAssertTrue(fm.fileExists(atPath: tempRoot.appendingPathComponent("report.pdf").path))
+    }
+
     // MARK: - Disk storage & cleanup
 
     func testStorageClassifierHighlightsLocalLLMsBeforeDeveloperCaches() {
