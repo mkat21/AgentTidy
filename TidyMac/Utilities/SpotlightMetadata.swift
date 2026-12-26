@@ -50,9 +50,9 @@ enum SpotlightMetadata {
         return matchesScreenshotFilename(url.lastPathComponent)
     }
 
-    /// Matches default macOS screenshot naming patterns (`Screenshot YYYY-MM-DD...` or `Screen Shot YYYY-MM-DD...`).
+    /// Matches default macOS screenshot naming patterns (including narrow no-break spaces,
+    /// localized prefixes, and common screenshot utilities like CleanShot and Shottr).
     static func matchesScreenshotFilename(_ fileName: String) -> Bool {
-        let pattern = #"^(?:Screen\s?Shot|Screenshot)\s+\d{4}-\d{2}-\d{2}\b"#
-        return fileName.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+        ScreenshotClassifier.isScreenshotFileName(fileName)
     }
 }
