@@ -548,8 +548,8 @@ enum ScreenshotClassifier {
 
     private static func formatTitleWords(_ words: [String]) -> String {
         let formatted = words.map { word -> String in
-            let hasUpper = word.contains(\.isUppercase)
-            let hasLower = word.contains(\.isLowercase)
+            let hasUpper = word.contains(where: \.isUppercase)
+            let hasLower = word.contains(where: \.isLowercase)
             if hasUpper && (hasLower || word.count <= 5) {
                 return word
             }
